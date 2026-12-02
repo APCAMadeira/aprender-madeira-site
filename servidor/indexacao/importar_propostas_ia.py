@@ -157,6 +157,13 @@ def planear(termos, ligacoes, autores):
                 indice_st[chave_sem_titulo(k)][t['id']] = t
     indice = {k: list(v.values()) for k, v in indice.items()}
     indice_st = {k: list(v.values()) for k, v in indice_st.items()}
+    # pessoas pelo último nome, para «Zarco» = «João Gonçalves Zarco» quando só há uma
+    apelidos = collections.defaultdict(dict)
+    for t in termos:
+        if t.get('tipo') == 'pessoa':
+            k = chave(t['termo']).split()
+            if len(k) > 1:
+                apelidos[k[-1]][t['id']] = t
 
     estat = collections.Counter()
     ambiguos = []
@@ -180,6 +187,9 @@ def planear(termos, ligacoes, autores):
             if not cand and classe == 'nome':
                 cand = indice_st.get(chave_sem_titulo(k)) or []
                 via = 'sem título'
+            if not cand and classe == 'nome' and tipo == 'pessoa' and len(k.split()) == 1 and len(apelidos.get(k, {})) == 1:
+                cand = list(apelidos[k].values())
+                via = 'só o apelido'
             if cand:
                 t = escolher(cand, tipo)
                 if t:
@@ -203,13 +213,29 @@ def planear(termos, ligacoes, autores):
                 tid = ('novo', classe, k)
         resolvidas.append((eid, tid, classe, tipo, p.get('relevancia') or 'referido', p.get('contexto') or '', termo))
 
+    # «Zurara» junta-se a «Gomes Eanes de Zurara» quando é o único nome novo de pessoa com esse apelido
+    por_apelido = collections.defaultdict(list)
+    for (classe, k), n in novos.items():
+        if classe == 'nome' and n['tipos'].most_common(1)[0][0] == 'pessoa' and len(k.split()) > 1:
+            por_apelido[k.split()[-1]].append(k)
+    juntar = {}
+    for (classe, k), n in list(novos.items()):
+        if classe == 'nome' and len(k.split()) == 1 and len(por_apelido.get(k, [])) == 1:
+            destino = novos[('nome', por_apelido[k][0])]
+            destino['formas'].update(n['formas'])
+            destino['entradas'] |= n['entradas']
+            juntar[('novo', 'nome', k)] = ('novo', 'nome', por_apelido[k][0])
+            del novos[(classe, k)]
+            estat['nome: apelido junto ao nome completo'] += sum(n['formas'].values())
+    resolvidas = [(r[0], juntar.get(r[1], r[1])) + r[2:] for r in resolvidas]
+
     # termos novos: assuntos todos; nomes só com MIN_ENTRADAS ou mais entradas
     criar, de_parte = {}, []
     for (classe, k), n in novos.items():
         if classe == 'nome' and len(n['entradas']) < MIN_ENTRADAS:
             de_parte.append(n)
             continue
-        formas = sorted(n['formas'].items(), key=lambda f: (-f[1], '.' in f[0], -len(f[0])))
+        formas = sorted(n['formas'].items(), key=lambda f: (' ' not in f[0], -f[1], '.' in f[0], -len(f[0])))
         criar[(classe, k)] = {
             'termo': formas[0][0], 'tipo': n['tipos'].most_common(1)[0][0],
             'variantes': [f for f, _ in formas[1:]] or None, 'entradas': len(n['entradas'])}
