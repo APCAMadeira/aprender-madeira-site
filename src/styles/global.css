@@ -264,10 +264,29 @@ h1, h2, h3 { font-family: var(--letra-titulos); line-height: 1.15; }
 .resultados li { padding: 16px 0; border-bottom: 1px solid var(--linha); }
 .resultados a { font-family: var(--letra-titulos); font-size: 21px; font-weight: 500; }
 .resultados p { margin: 4px 0 0; color: var(--cinza); font-size: 16px; }
+.resultados p.excerto { color: var(--tinta); }
+
+/* Palavra pesquisada: marcas no texto e barra para andar entre elas */
+mark.realce { background: #ffe45c; color: inherit; border-radius: 2px; padding: 0 1px; }
+mark.realce.atual { background: #ffb000; box-shadow: 0 0 0 2px var(--tinta); }
+.barra-realce {
+  position: fixed; right: 16px; bottom: 16px; z-index: 30;
+  display: flex; align-items: center; gap: 2px; max-width: calc(100vw - 32px);
+  padding: 6px 6px 6px 16px; border-radius: 999px;
+  background: var(--tinta); color: #fff; font-size: 16px; box-shadow: 0 4px 18px rgba(0, 0, 0, .28);
+}
+.barra-realce .termo { font-weight: 700; margin-right: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 40vw; }
+.barra-realce .contagem { margin-right: 6px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.barra-realce button {
+  width: 40px; height: 40px; border: 0; border-radius: 50%; background: transparent; color: #fff;
+  font: inherit; font-size: 22px; line-height: 1; cursor: pointer;
+}
+.barra-realce button:hover, .barra-realce button:focus-visible { background: rgba(255, 255, 255, .18); outline-color: var(--lima); }
 
 /* Impressão: só o texto da entrada */
 @media print {
-  .cabecalho, .rodape, .indice-entrada, .acoes, .lateral .citar button, .saltar { display: none !important; }
+  .cabecalho, .rodape, .indice-entrada, .acoes, .lateral .citar button, .saltar, .barra-realce { display: none !important; }
+  mark.realce { background: none; box-shadow: none; }
   .entrada-corpo { display: block; }
   .lateral { max-width: none; }
   body { font-size: 12pt; }

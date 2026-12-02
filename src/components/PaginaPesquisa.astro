@@ -30,7 +30,8 @@ const caminho = (l: Lingua) => `${PREFIXO[l]}/pesquisa/`;
 </Base>
 
 <script>
-  type Item = { s: string; t: string; k: string; a: string; r: string; l: string[] };
+  import { fragmentoRealcado, termosDaPesquisa } from '../lib/realce';
+  type Item = { s: string; t: string; k: string; a: string; r: string; l: string[]; _formatted?: Record<string, string> };
   const cfg = document.getElementById('config')!.dataset;
   const tipos = JSON.parse(cfg.tipos || '{}') as Record<string, string>;
   const q = new URLSearchParams(location.search).get('q')?.trim() ?? '';
@@ -40,7 +41,10 @@ const caminho = (l: Lingua) => `${PREFIXO[l]}/pesquisa/`;
   campo.value = q;
 
   const normalizar = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-  const url = (it: Item) => (cfg.lingua !== 'pt' && it.l.includes(cfg.lingua!)) ? `${cfg.prefixo}/article/${it.s}/` : `/article/${it.s}/`;
+  const termos = termosDaPesquisa(q);
+  // A ligação leva a palavra pesquisada, para a página da entrada a marcar no texto.
+  const comPesquisa = (u: string) => `${u}?q=${encodeURIComponent(q)}`;
+  const url = (it: Item) => comPesquisa((cfg.lingua !== 'pt' && it.l.includes(cfg.lingua!)) ? `${cfg.prefixo}/article/${it.s}/` : `/article/${it.s}/`);
 
   function mostrar(itens: Item[]) {
     lista.replaceChildren();
@@ -48,10 +52,20 @@ const caminho = (l: Lingua) => `${PREFIXO[l]}/pesquisa/`;
     for (const it of itens.slice(0, 100)) {
       const li = document.createElement('li');
       const a = document.createElement('a');
-      a.href = url(it); a.textContent = it.t;
+      a.href = url(it);
+      a.append(fragmentoRealcado(it.t, termos));
       const p = document.createElement('p');
-      p.textContent = `${tipos[it.k] ?? it.k} · ${it.a} — ${it.r}`;
-      li.append(a, p);
+      p.append(fragmentoRealcado(`${tipos[it.k] ?? it.k} · ${it.a}`, termos));
+      // Excerto onde a palavra aparece: o do Meilisearch (texto completo), quando houver; senão, o resumo.
+      const excerto = it._formatted?.texto || it._formatted?.r || it.r;
+      if (excerto) {
+        const e = document.createElement('p');
+        e.className = 'excerto';
+        e.append(fragmentoRealcado(excerto.replace(/<\/?em>/g, ''), termos));
+        li.append(a, p, e);
+      } else {
+        li.append(a, p);
+      }
       lista.append(li);
     }
   }
@@ -62,7 +76,7 @@ const caminho = (l: Lingua) => `${PREFIXO[l]}/pesquisa/`;
       const r = await fetch(`${cfg.meiliUrl}/indexes/entradas/search`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${cfg.meiliChave}` },
-        body: JSON.stringify({ q, limit: 100 }),
+        body: JSON.stringify({ q, limit: 100, attributesToCrop: ['texto:28'], cropMarker: '…' }),
       });
       const dados = await r.json();
       mostrar((dados.hits ?? []) as Item[]);

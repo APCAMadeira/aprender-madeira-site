@@ -166,9 +166,65 @@ const linguaWikipedia = (l?: string) => t.linguas[l ?? 'pt'] ?? l ?? '';
       </p>
     </aside>
   </div>
+  <div id="config-realce" hidden data-contagem={t.realceContagem} data-anterior={t.realceAnterior}
+    data-seguinte={t.realceSeguinte} data-tirar={t.realceTirar} data-rotulo={t.realceRotulo}></div>
 </Base>
 
 <script>
+  // Palavra pesquisada: vinda da pesquisa (?q=...), fica marcada no texto, com uma barra para andar entre as ocorrências.
+  import { realcarElemento, termosDaPesquisa, tirarRealce } from '../lib/realce';
+  const q = new URLSearchParams(location.search).get('q')?.trim() ?? '';
+  const termos = termosDaPesquisa(q);
+  if (termos.length) {
+    const cfg = document.getElementById('config-realce')!.dataset;
+    const raizes = ['h1', '.resumo-entrada', '.corpo'].map((s) => document.querySelector(s)).filter((x): x is Element => !!x);
+    const marcas = raizes.flatMap((r) => realcarElemento(r, termos));
+    if (marcas.length) {
+      let atual = Math.max(0, marcas.findIndex((m) => !m.closest('h1')));
+      const barra = document.createElement('div');
+      barra.className = 'barra-realce';
+      barra.setAttribute('role', 'region');
+      barra.setAttribute('aria-label', cfg.rotulo ?? '');
+      const termo = document.createElement('span');
+      termo.className = 'termo';
+      termo.textContent = `«${q}»`;
+      const contagem = document.createElement('span');
+      contagem.className = 'contagem';
+      contagem.setAttribute('aria-live', 'polite');
+      const botao = (texto: string, rotulo: string, acao: () => void) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = texto;
+        b.title = rotulo;
+        b.setAttribute('aria-label', rotulo);
+        b.addEventListener('click', acao);
+        return b;
+      };
+      const ir = (i: number, rolar = true) => {
+        marcas[atual]?.classList.remove('atual');
+        atual = (i + marcas.length) % marcas.length;
+        const m = marcas[atual];
+        m.classList.add('atual');
+        contagem.textContent = (cfg.contagem ?? '§i / §n').replace('§i', String(atual + 1)).replace('§n', String(marcas.length));
+        if (rolar) m.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      };
+      const tirar = () => {
+        tirarRealce(raizes);
+        barra.remove();
+        const u = new URL(location.href);
+        u.searchParams.delete('q');
+        history.replaceState(null, '', u.pathname + u.search + u.hash);
+      };
+      barra.append(termo, contagem,
+        botao('‹', cfg.anterior ?? '', () => ir(atual - 1)),
+        botao('›', cfg.seguinte ?? '', () => ir(atual + 1)),
+        botao('×', cfg.tirar ?? '', tirar));
+      document.body.append(barra);
+      // Salta para a primeira ocorrência no texto (sem saltar se o leitor veio para uma secção, ex. #citar).
+      ir(atual, !location.hash);
+    }
+  }
+
   document.addEventListener('click', async (ev) => {
     const alvo = (ev.target as HTMLElement).closest<HTMLElement>('[data-acao]');
     if (!alvo) return;
