@@ -124,11 +124,28 @@ def carregar():
     termos = api('GET', '/items/palavras_chave?limit=-1&fields=id,termo,slug,tipo,estado,origem,variantes')
     ligacoes = api('GET', '/items/entradas_palavras_chave?limit=-1'
                           '&fields=id,entradas_id,palavras_chave_id,relevancia,origem,estado')
-    return termos, ligacoes
+    autores = api('GET', '/items/autores?limit=-1&fields=nome,nome_citacao')
+    return termos, ligacoes, autores
 
 
-def planear(termos, ligacoes):
+def chaves_autores(autores):
+    """Nomes dos autores do Aprender Madeira (aparecem sobretudo como fonte citada), também na forma «VIEIRA, Alberto»."""
+    ks = set()
+    for a in autores:
+        for nome in (a.get('nome'), a.get('nome_citacao')):
+            if not nome:
+                continue
+            if ',' in nome:
+                apelido, resto = nome.split(',', 1)
+                nome = f'{resto} {apelido}'
+            ks.add(chave(nome))
+    ks.discard('')
+    return ks
+
+
+def planear(termos, ligacoes, autores):
     propostas = json.load(open(PROPOSTAS))
+    de_autores = chaves_autores(autores)
     por_id = {t['id']: t for t in termos}
     # índice pelo nome completo e índice sem títulos (D., Fr., Pe., Dr.), para «D. Manuel I» = «Manuel I»
     indice, indice_st = collections.defaultdict(dict), collections.defaultdict(dict)
@@ -172,6 +189,10 @@ def planear(termos, ligacoes):
                         ambiguos.append([termo, tipo, t['termo'], ' | '.join(x['termo'] for x in cand)])
                 else:
                     estat[f'{classe}: mesmo nome, tipo diferente (fica como termo novo)'] += 1
+            if tid is None and classe == 'nome' and tipo == 'pessoa' and (
+                    chave(termo) in de_autores or chave_sem_titulo(chave(termo)) in de_autores):
+                estat['nome: autor do Aprender Madeira sem termo próprio (posto de parte)'] += 1
+                continue
             if tid is None:
                 k = chave(termo)
                 n = novos.setdefault((classe, k), {'formas': collections.Counter(), 'tipos': collections.Counter(),
@@ -251,8 +272,7 @@ def resumo(estat, ambiguos, criar, de_parte, novas, subir):
     print(f'ligações novas: {len(novas)} (principal: {sum(1 for n in novas.values() if n["relevancia"] == "principal")})')
     print(f'ligações que passam a principal: {len(subir)}')
     print(f'nomes com mais de um termo possível: {len(set(map(tuple, ambiguos)))}')
-    amostra = [c['termo'] for (classe, _), c in criar.items() if classe == 'nome'][:15]
-    print('amostra de nomes novos:', ', '.join(amostra))
+    print('nomes novos por tipo:', dict(collections.Counter(c['tipo'] for (classe, _), c in criar.items() if classe == 'nome')))
 
 
 def aplicar(termos, ligacoes, plano):
@@ -333,8 +353,8 @@ if __name__ == '__main__':
     if modo == 'desfazer':
         desfazer()
         sys.exit(0)
-    termos, ligacoes = carregar()
-    plano = planear(termos, ligacoes)
+    termos, ligacoes, autores = carregar()
+    plano = planear(termos, ligacoes, autores)
     gravar_listas(plano[1], plano[2], plano[3])
     resumo(*plano)
     print('listas em', SAIDA)
