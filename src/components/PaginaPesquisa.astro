@@ -5,12 +5,16 @@ import Base from '../layouts/Base.astro';
 import type { Lingua } from '../lib/dados';
 import { PREFIXO, textos } from '../lib/textos';
 import Lupa from './Lupa.astro';
+import { carregarAcervo } from '../lib/dados';
+import { nomeTema } from '../lib/textos';
 
 interface Props { lingua: Lingua }
 const { lingua } = Astro.props;
 const t = textos(lingua);
 const meili = { url: import.meta.env.PUBLIC_MEILI_URL ?? '', chave: import.meta.env.PUBLIC_MEILI_CHAVE ?? '' };
 const caminho = (l: Lingua) => `${PREFIXO[l]}/pesquisa/`;
+const acervo = await carregarAcervo();
+const nomesTemas = Object.fromEntries(acervo.temas.map((x) => [x.slug, nomeTema(x.nome, lingua)]));
 ---
 <Base lingua={lingua} titulo={t.pesquisaTitulo} alternativas={{ pt: caminho('pt'), en: caminho('en'), es: caminho('es') }} pesquisaNoTopo={false}>
   <div class="contentor seccao" style="padding-top: 40px; max-width: 900px">
@@ -22,11 +26,13 @@ const caminho = (l: Lingua) => `${PREFIXO[l]}/pesquisa/`;
       <button type="submit" class="botao-lima"><Lupa />{t.pesquisar}</button>
     </form>
     <p id="resumo" role="status" style="margin: 20px 0 0; color: var(--cinza)"></p>
+    <div id="filtros" class="filtros" hidden></div>
     <ul id="resultados" class="resultados"></ul>
   </div>
   <div id="config" hidden data-lingua={lingua} data-meili-url={meili.url} data-meili-chave={meili.chave}
     data-resultados={t.resultadosPara(0, '§')} data-vazio={t.semResultados} data-prefixo={PREFIXO[lingua]}
-    data-tipos={JSON.stringify(t.tipos)}></div>
+    data-tipos={JSON.stringify(t.tipos)} data-temas={JSON.stringify(nomesTemas)}
+    data-rotulo-temas={t.temas} data-rotulo-tipos={t.filtroTipo} data-tirar-filtro={t.tirarFiltro}></div>
 </Base>
 
 <script>
@@ -34,7 +40,12 @@ const caminho = (l: Lingua) => `${PREFIXO[l]}/pesquisa/`;
   type Item = { s: string; t: string; k: string; a: string; r: string; l?: string[] | string; u?: string; _formatted?: Record<string, string> };
   const cfg = document.getElementById('config')!.dataset;
   const tipos = JSON.parse(cfg.tipos || '{}') as Record<string, string>;
-  const q = new URLSearchParams(location.search).get('q')?.trim() ?? '';
+  const parametros = new URLSearchParams(location.search);
+  const q = parametros.get('q')?.trim() ?? '';
+  const filtroTema = parametros.get('tema') ?? '';
+  const filtroTipo = parametros.get('tipo') ?? '';
+  const nomesTemas = JSON.parse(cfg.temas || '{}') as Record<string, string>;
+  const caixaFiltros = document.getElementById('filtros')!;
   const campo = document.getElementById('q') as HTMLInputElement;
   const lista = document.getElementById('resultados')!;
   const resumo = document.getElementById('resumo')!;
@@ -73,6 +84,38 @@ const caminho = (l: Lingua) => `${PREFIXO[l]}/pesquisa/`;
     }
   }
 
+  // Filtros: ligações para a mesma pesquisa com ou sem o filtro (o endereço pode ser partilhado)
+  const comFiltro = (chave: 'tema' | 'tipo', valor: string) => {
+    const p = new URLSearchParams(location.search);
+    if (p.get(chave) === valor) p.delete(chave); else p.set(chave, valor);
+    return `?${p.toString()}`;
+  };
+  function mostrarFiltros(facetas: Record<string, Record<string, number>>) {
+    caixaFiltros.replaceChildren();
+    const grupo = (rotulo: string, chave: 'tema' | 'tipo', contagens: Record<string, number>, nomes: Record<string, string>, ativo: string) => {
+      const pares = Object.entries(contagens).filter(([v]) => nomes[v]).sort((a, b) => b[1] - a[1]);
+      if (!pares.length && !ativo) return;
+      const div = document.createElement('div');
+      div.className = 'grupo-filtro';
+      const r = document.createElement('span');
+      r.className = 'rotulo';
+      r.textContent = rotulo;
+      div.append(r);
+      for (const [valor, n] of pares) {
+        const a = document.createElement('a');
+        a.className = 'chip-filtro' + (valor === ativo ? ' ativo' : '');
+        a.href = comFiltro(chave, valor);
+        a.textContent = valor === ativo ? `${nomes[valor]} ✕` : `${nomes[valor]} (${n})`;
+        if (valor === ativo) { a.setAttribute('aria-current', 'true'); a.title = cfg.tirarFiltro ?? ''; }
+        div.append(a);
+      }
+      caixaFiltros.append(div);
+    };
+    grupo(cfg.rotuloTemas ?? '', 'tema', facetas.temas ?? {}, nomesTemas, filtroTema);
+    grupo(cfg.rotuloTipos ?? '', 'tipo', facetas.k ?? {}, tipos, filtroTipo);
+    caixaFiltros.hidden = !caixaFiltros.children.length;
+  }
+
   async function pesquisar() {
     if (!q) return;
     if (cfg.meiliUrl) {
@@ -85,7 +128,10 @@ const caminho = (l: Lingua) => `${PREFIXO[l]}/pesquisa/`;
           method: 'POST',
           headers: cabecalhos,
           body: JSON.stringify({
-            q, limit: 100, filter: `l = ${cfg.lingua}`,
+            q, limit: 100,
+            filter: [`l = ${cfg.lingua}`, ...(filtroTema ? [`temas = "${filtroTema.replace(/"/g, '')}"`] : []),
+              ...(filtroTipo ? [`k = "${filtroTipo.replace(/"/g, '')}"`] : [])],
+            facets: ['temas', 'k'],
             attributesToRetrieve: ['s', 'u', 't', 'k', 'a', 'r'],
             attributesToCrop: ['texto:32'], attributesToHighlight: ['texto'],
             highlightPreTag: '⟦', highlightPostTag: '⟧', cropMarker: '…',
@@ -94,6 +140,7 @@ const caminho = (l: Lingua) => `${PREFIXO[l]}/pesquisa/`;
         if (!r.ok) throw new Error(String(r.status));
         const dados = await r.json();
         mostrar((dados.hits ?? []) as Item[], dados.estimatedTotalHits ?? dados.hits?.length ?? 0);
+        mostrarFiltros(dados.facetDistribution ?? {});
         return;
       } catch {
         // Meilisearch indisponível: segue para a pesquisa simples

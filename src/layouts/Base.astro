@@ -25,6 +25,7 @@ const site = Astro.site ?? new URL('https://teste.aprenderamadeira.net');
 const canonico = new URL(Astro.url.pathname, site).href;
 const tituloCompleto = titulo === 'Aprender Madeira' ? titulo : `${titulo} — Aprender Madeira`;
 const naoIndexar = process.env.NAO_INDEXAR === '1';
+const meili = { url: import.meta.env.PUBLIC_MEILI_URL ?? '', chave: import.meta.env.PUBLIC_MEILI_CHAVE ?? '' };
 ---
 <!doctype html>
 <html lang={CODIGO_HTML[lingua]}>
@@ -55,5 +56,14 @@ const naoIndexar = process.env.NAO_INDEXAR === '1';
       <slot />
     </main>
     <Rodape lingua={lingua} />
+    <div id="config-pesquisa" hidden data-lingua={lingua} data-meili-url={meili.url} data-meili-chave={meili.chave}></div>
+    <script>
+      import { ligarSugestoes } from '../lib/sugestoes';
+      const c = document.getElementById('config-pesquisa')!.dataset;
+      if (c.meiliUrl) {
+        document.querySelectorAll<HTMLInputElement>('form[role=search] input[name=q]').forEach((campo) =>
+          ligarSugestoes(campo, { url: c.meiliUrl!, chave: c.meiliChave, lingua: c.lingua! }));
+      }
+    </script>
   </body>
 </html>

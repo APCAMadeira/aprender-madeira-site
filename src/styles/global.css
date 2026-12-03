@@ -266,6 +266,24 @@ h1, h2, h3 { font-family: var(--letra-titulos); line-height: 1.15; }
 .resultados p { margin: 4px 0 0; color: var(--cinza); font-size: 16px; }
 .resultados p.excerto { color: var(--tinta); }
 
+/* Filtros da pesquisa */
+.filtros { display: flex; flex-direction: column; gap: 10px; margin: 16px 0 0; }
+.grupo-filtro { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.grupo-filtro .rotulo { font-size: 14px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--cinza); margin-right: 6px; }
+.chip-filtro { display: inline-block; padding: 4px 12px; border-radius: 999px; background: var(--fundo-azul); color: var(--tinta); font-size: 15px; text-decoration: none; }
+.chip-filtro:hover { background: var(--azul-claro); color: var(--tinta); }
+.chip-filtro.ativo { background: var(--tinta); color: #fff; }
+
+/* Sugestões enquanto se escreve */
+form.com-sugestoes { position: relative; }
+.sugestoes {
+  position: absolute; left: 0; right: 0; top: 100%; z-index: 40; margin: 4px 0 0; padding: 6px 0; list-style: none;
+  background: #fff; border: 1px solid var(--linha); border-radius: var(--raio); box-shadow: 0 8px 24px rgba(0, 0, 0, .14);
+  text-align: left;
+}
+.sugestoes li { padding: 8px 16px; cursor: pointer; font-size: 17px; color: var(--tinta); }
+.sugestoes li[aria-selected=true], .sugestoes li:hover { background: var(--fundo-azul); }
+
 /* Palavra pesquisada: marcas no texto e barra para andar entre elas */
 mark.realce { background: #ffe45c; color: inherit; border-radius: 2px; padding: 0 1px; }
 mark.realce.atual { background: #ffb000; box-shadow: 0 0 0 2px var(--tinta); }

@@ -16,6 +16,15 @@ const URL_M = process.env.MEILI_URL?.replace(/\/$/, '');
 const CHAVE = process.env.MEILI_CHAVE_INDEXACAO;
 const LOTE = 200;
 
+// Abreviaturas que aparecem nos textos antigos e nas pesquisas (nos dois sentidos)
+const PARES = [['d', 'dom'], ['d', 'dona'], ['pe', 'padre'], ['fr', 'frei'], ['sto', 'santo'], ['sta', 'santa'],
+  ['s', 'são'], ['s', 'sao'], ['séc', 'século'], ['sec', 'seculo'], ['dr', 'doutor'], ['cón', 'cónego']];
+const SINONIMOS = {};
+for (const [a, b] of PARES) {
+  (SINONIMOS[a] ??= []).push(b);
+  (SINONIMOS[b] ??= []).push(a);
+}
+
 // Definições do índice das entradas
 export const DEF_ENTRADAS = {
   searchableAttributes: ['t', 'a', 'r', 'texto'],
@@ -27,6 +36,7 @@ export const DEF_ENTRADAS = {
   ],
   typoTolerance: { minWordSizeForTypos: { oneTypo: 5, twoTypos: 9 } },
   pagination: { maxTotalHits: 1000 },
+  synonyms: SINONIMOS,
 };
 
 // Definições do índice dos livros (uma linha por página de livro; ainda vazio)
@@ -38,6 +48,7 @@ export const DEF_LIVROS = {
   localizedAttributes: [{ attributePatterns: ['*'], locales: ['por', 'eng', 'spa'] }],
   typoTolerance: { minWordSizeForTypos: { oneTypo: 5, twoTypos: 9 } },
   pagination: { maxTotalHits: 1000 },
+  synonyms: SINONIMOS,
 };
 
 async function meili(metodo, caminho, corpo) {
