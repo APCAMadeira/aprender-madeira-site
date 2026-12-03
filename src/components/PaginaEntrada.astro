@@ -37,7 +37,9 @@ const VISIVEIS = 5;
 const site = (Astro.site ?? new URL('https://aprenderamadeira.net')).href.replace(/\/$/, '');
 const enderecoPermanente = `aprenderamadeira.net/article/${e.slug}`;
 const autoresCitacao = e.autores.map(nomeCitacao).join(' e ');
-const citacao = `${autoresCitacao}, “${c.titulo}”, Aprender Madeira, APCA${data ? `, atual. ${data}` : ''}. Disponível em: https://${enderecoPermanente}`;
+// Com DOI (a partir de 2027), a citação usa o DOI; as traduções automáticas citam o DOI do original.
+const doi = e.doi ? `https://doi.org/${e.doi}` : '';
+const citacao = `${autoresCitacao}, “${c.titulo}”, Aprender Madeira, APCA${data ? `, atual. ${data}` : ''}. ${doi || `Disponível em: https://${enderecoPermanente}`}`;
 const iniciais = (nome: string) => {
   const w = nome.split(/\s+/).filter(Boolean);
   return ((w[0]?.[0] ?? '') + (w.length > 1 ? w[w.length - 1][0] : '')).toLocaleUpperCase('pt-PT');
@@ -154,6 +156,7 @@ const linguaWikipedia = (l?: string) => t.linguas[l ?? 'pt'] ?? l ?? '';
         )}
         {citacoes.length > 0 && <div><dt>{t.citacoes}</dt><dd><a href="#citado-em">{t.citacoesEncontradas(citacoes.length)}</a></dd></div>}
         <div><dt>{t.enderecoPermanente}</dt><dd>{enderecoPermanente}</dd></div>
+        {doi && <div><dt>DOI</dt><dd><a href={doi}>{doi.replace('https://', '')}</a></dd></div>}
       </dl>
       <section id="citar" class="citar" aria-labelledby="citar-t">
         <h2 id="citar-t">{t.comoCitar}</h2>
