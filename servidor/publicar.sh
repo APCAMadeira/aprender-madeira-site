@@ -26,10 +26,14 @@ PASSOS="npm ci --no-audit --no-fund --loglevel=error"
 if [ "${1:-}" = "--semanal" ]; then
   PASSOS="$PASSOS && node scripts/citacoes.mjs"
 fi
-PASSOS="$PASSOS && node scripts/imagens.mjs && npx astro build"
+# pesquisa.mjs envia o texto das entradas ao Meilisearch e apaga de dist/ o ficheiro com os documentos
+PASSOS="$PASSOS && node scripts/imagens.mjs && npx astro build && node scripts/pesquisa.mjs"
 
 docker run --rm --network host --env-file "$ENV_FILE" \
   -v "$SITE":/app -v "$PERSISTENTE":/persistente -w /app node:22-alpine sh -c "$PASSOS"
+
+# Os documentos da pesquisa nunca vão para o site público
+rm -f "$SITE/dist/pesquisa-documentos.json"
 
 # Páginas do site (sem tocar na proteção do site de teste) e imagens à parte
 rsync -a --delete --exclude '.htaccess' --exclude '.htpasswd' --exclude '.well-known' --exclude '.user.ini' \

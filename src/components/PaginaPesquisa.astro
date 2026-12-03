@@ -31,7 +31,7 @@ const caminho = (l: Lingua) => `${PREFIXO[l]}/pesquisa/`;
 
 <script>
   import { fragmentoRealcado, termosDaPesquisa } from '../lib/realce';
-  type Item = { s: string; t: string; k: string; a: string; r: string; l: string[]; _formatted?: Record<string, string> };
+  type Item = { s: string; t: string; k: string; a: string; r: string; l?: string[] | string; u?: string; _formatted?: Record<string, string> };
   const cfg = document.getElementById('config')!.dataset;
   const tipos = JSON.parse(cfg.tipos || '{}') as Record<string, string>;
   const q = new URLSearchParams(location.search).get('q')?.trim() ?? '';
@@ -44,11 +44,12 @@ const caminho = (l: Lingua) => `${PREFIXO[l]}/pesquisa/`;
   const termos = termosDaPesquisa(q);
   // A ligação leva a palavra pesquisada, para a página da entrada a marcar no texto.
   const comPesquisa = (u: string) => `${u}?q=${encodeURIComponent(q)}`;
-  const url = (it: Item) => comPesquisa((cfg.lingua !== 'pt' && it.l.includes(cfg.lingua!)) ? `${cfg.prefixo}/article/${it.s}/` : `/article/${it.s}/`);
+  const url = (it: Item) => comPesquisa(it.u
+    || ((cfg.lingua !== 'pt' && it.l?.includes(cfg.lingua!)) ? `${cfg.prefixo}/article/${it.s}/` : `/article/${it.s}/`));
 
-  function mostrar(itens: Item[]) {
+  function mostrar(itens: Item[], total = itens.length) {
     lista.replaceChildren();
-    resumo.textContent = itens.length ? (cfg.resultados || '').replace('0', String(itens.length)).replace('§', q) : (cfg.vazio || '');
+    resumo.textContent = itens.length ? (cfg.resultados || '').replace('0', String(total)).replace('§', q) : (cfg.vazio || '');
     for (const it of itens.slice(0, 100)) {
       const li = document.createElement('li');
       const a = document.createElement('a');
@@ -56,12 +57,14 @@ const caminho = (l: Lingua) => `${PREFIXO[l]}/pesquisa/`;
       a.append(fragmentoRealcado(it.t, termos));
       const p = document.createElement('p');
       p.append(fragmentoRealcado(`${tipos[it.k] ?? it.k} · ${it.a}`, termos));
-      // Excerto onde a palavra aparece: o do Meilisearch (texto completo), quando houver; senão, o resumo.
-      const excerto = it._formatted?.texto || it._formatted?.r || it.r;
+      // Excerto onde a palavra aparece: a frase do texto completo (Meilisearch), quando a palavra está no texto;
+      // senão, o resumo.
+      const doTexto = it._formatted?.texto ?? '';
+      const excerto = doTexto.includes('⟦') ? doTexto.replace(/[⟦⟧]/g, '') : it.r;
       if (excerto) {
         const e = document.createElement('p');
         e.className = 'excerto';
-        e.append(fragmentoRealcado(excerto.replace(/<\/?em>/g, ''), termos));
+        e.append(fragmentoRealcado(excerto, termos));
         li.append(a, p, e);
       } else {
         li.append(a, p);
@@ -72,15 +75,29 @@ const caminho = (l: Lingua) => `${PREFIXO[l]}/pesquisa/`;
 
   async function pesquisar() {
     if (!q) return;
-    if (cfg.meiliUrl && cfg.meiliChave) {
-      const r = await fetch(`${cfg.meiliUrl}/indexes/entradas/search`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${cfg.meiliChave}` },
-        body: JSON.stringify({ q, limit: 100, attributesToCrop: ['texto:28'], cropMarker: '…' }),
-      });
-      const dados = await r.json();
-      mostrar((dados.hits ?? []) as Item[]);
-      return;
+    if (cfg.meiliUrl) {
+      // Texto completo das entradas na língua da página. A chave de pesquisa, se houver, vai no pedido;
+      // no servidor, o proxy junta-a ele próprio e o browser não precisa de a conhecer.
+      try {
+        const cabecalhos: Record<string, string> = { 'Content-Type': 'application/json' };
+        if (cfg.meiliChave) cabecalhos.Authorization = `Bearer ${cfg.meiliChave}`;
+        const r = await fetch(`${cfg.meiliUrl}/indexes/entradas/search`, {
+          method: 'POST',
+          headers: cabecalhos,
+          body: JSON.stringify({
+            q, limit: 100, filter: `l = ${cfg.lingua}`,
+            attributesToRetrieve: ['s', 'u', 't', 'k', 'a', 'r'],
+            attributesToCrop: ['texto:32'], attributesToHighlight: ['texto'],
+            highlightPreTag: '⟦', highlightPostTag: '⟧', cropMarker: '…',
+          }),
+        });
+        if (!r.ok) throw new Error(String(r.status));
+        const dados = await r.json();
+        mostrar((dados.hits ?? []) as Item[], dados.estimatedTotalHits ?? dados.hits?.length ?? 0);
+        return;
+      } catch {
+        // Meilisearch indisponível: segue para a pesquisa simples
+      }
     }
     const indice = (await fetch('/indice.json').then((r) => r.json())) as Item[];
     const termos = normalizar(q).split(/\s+/).filter(Boolean);
