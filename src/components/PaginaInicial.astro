@@ -102,6 +102,7 @@ const hoje = formatarData(new Date().toISOString(), lingua);
         <div><span class="valor azul">{n(acervo.totais.autores)}</span>{t.nAutores}</div>
         <div><span class="valor azul">{n(acervo.totais.traducoes)}</span>{t.nTraducoes}</div>
         {citacoes.paginasWikipedia > 0 && <div><span class="valor">{n(citacoes.paginasWikipedia)}</span>{t.nWikipedia}</div>}
+        {(citacoes.trabalhosCientificos?.length ?? 0) > 0 && <div><span class="valor">{n(citacoes.trabalhosCientificos!.length)}</span>{t.nCientificos}</div>}
       </div>
       <p>{t.numerosNota(hoje)}</p>
     </div>

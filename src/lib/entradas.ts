@@ -66,7 +66,10 @@ export function separarReferencias(fontes: { referencia: string }[]): string[] {
 }
 
 export interface Citacao { fonte: string; lingua?: string; titulo: string; url: string }
-export interface Citacoes { geradoEm?: string; paginasWikipedia: number; porEntrada: Record<string, Citacao[]> }
+export interface TrabalhoCientifico { titulo: string; ano?: number; autores: string[]; publicacao?: string; url: string }
+export interface Citacoes {
+  geradoEm?: string; paginasWikipedia: number; porEntrada: Record<string, Citacao[]>; trabalhosCientificos?: TrabalhoCientifico[];
+}
 
 let cacheCitacoes: Promise<Citacoes> | null = null;
 export function carregarCitacoes(): Promise<Citacoes> {

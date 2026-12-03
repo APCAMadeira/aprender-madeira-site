@@ -1,5 +1,7 @@
-// Conta os artigos da Wikipédia que ligam ao Aprender Madeira e grava dados/citacoes.json.
-// Corre no servidor uma vez por semana, antes de reconstruir o site. Não precisa de chave nem tem custo.
+// Conta os artigos da Wikipédia que ligam ao Aprender Madeira e os trabalhos científicos que o citam
+// (OpenAlex, pesquisa no texto completo por «aprenderamadeira») e grava dados/citacoes.json.
+// Corre no servidor uma vez por semana, antes de reconstruir o site. A Wikipédia não precisa de chave;
+// o OpenAlex usa a chave gratuita da APCA (OPENALEX_CHAVE), dentro do limite de 1 dólar por dia.
 // No servidor grava fora do repositório (CITACOES_FICHEIRO), para não alterar ficheiros do Git.
 // Uso: node scripts/citacoes.mjs
 import { writeFile, mkdir } from 'node:fs/promises';
@@ -59,8 +61,45 @@ for (const wiki of WIKIS) {
   }
 }
 
+// Trabalhos científicos que mencionam o site no texto (OpenAlex). Ainda não se sabe que entrada citam:
+// isso chega com os DOI (filtro «cites» do OpenAlex), a partir de 2027.
+async function trabalhosCientificos() {
+  const chave = process.env.OPENALEX_CHAVE;
+  if (!chave) return null;
+  const todos = [];
+  let cursor = '*';
+  for (let i = 0; i < 20 && cursor; i++) {
+    const p = new URLSearchParams({
+      filter: 'fulltext.search:aprenderamadeira', per_page: '100', cursor,
+      select: 'id,doi,display_name,publication_year,authorships,primary_location',
+    });
+    const r = await fetch(`https://api.openalex.org/works?${p}`, { headers: { Authorization: `Bearer ${chave}`, 'User-Agent': AGENTE } });
+    if (!r.ok) throw new Error(`OpenAlex respondeu ${r.status}`);
+    const dados = await r.json();
+    for (const w of dados.results ?? []) {
+      todos.push({
+        fonte: 'openalex', titulo: w.display_name, ano: w.publication_year,
+        autores: (w.authorships ?? []).slice(0, 3).map((a) => a.author?.display_name).filter(Boolean),
+        publicacao: w.primary_location?.source?.display_name ?? '',
+        url: w.doi || w.primary_location?.landing_page_url || w.id,
+      });
+    }
+    cursor = dados.meta?.next_cursor;
+  }
+  return todos.sort((a, b) => (b.ano ?? 0) - (a.ano ?? 0));
+}
+
+let cientificos = null;
+try {
+  cientificos = await trabalhosCientificos();
+} catch (erro) {
+  console.error('OpenAlex: não foi possível atualizar', erro.message);
+}
+
 await mkdir(dirname(FICHEIRO), { recursive: true });
 await writeFile(FICHEIRO, JSON.stringify({
   geradoEm: new Date().toISOString(), paginasWikipedia: paginas.size, porEntrada,
+  ...(cientificos ? { trabalhosCientificos: cientificos } : {}),
 }, null, 1));
-console.log(`${paginas.size} artigos da Wikipédia; ${Object.keys(porEntrada).length} entradas citadas.`);
+console.log(`${paginas.size} artigos da Wikipédia; ${Object.keys(porEntrada).length} entradas citadas;`,
+  cientificos ? `${cientificos.length} trabalhos científicos (OpenAlex).` : 'OpenAlex sem chave ou sem resposta.');

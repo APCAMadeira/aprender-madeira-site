@@ -129,7 +129,7 @@ const linguaWikipedia = (l?: string) => t.linguas[l ?? 'pt'] ?? l ?? '';
             ))}
           </ul>
           <p>{t.citacoesNota}</p>
-          <a href={`mailto:info@apca-madeira.org?subject=${encodeURIComponent(`Citação: ${c.titulo}`)}`}>{t.citouEntrada}</a>
+          <a href={`mailto:info@apca-madeira.org?subject=${encodeURIComponent(`Citação: ${c.titulo}`)}&body=${encodeURIComponent(t.citouCorpo.replace('§', `${site}${urlEntrada(e, lingua)}`))}`}>{t.citouEntrada}</a>
         </section>
       )}
 
@@ -164,6 +164,11 @@ const linguaWikipedia = (l?: string) => t.linguas[l ?? 'pt'] ?? l ?? '';
       <p style="margin: 0; font-size: 16px; color: var(--cinza)">
         {t.erro} <a href={`mailto:info@apca-madeira.org?subject=${encodeURIComponent(`Correção: ${c.titulo} (${site}${urlEntrada(e, lingua)})`)}`}>{t.sugerirCorrecao}</a>
       </p>
+      {citacoes.length === 0 && (
+        <p style="margin: 0; font-size: 16px; color: var(--cinza)">
+          <a href={`mailto:info@apca-madeira.org?subject=${encodeURIComponent(`Citação: ${c.titulo}`)}&body=${encodeURIComponent(t.citouCorpo.replace('§', `${site}${urlEntrada(e, lingua)}`))}`}>{t.citouEntrada}</a>
+        </p>
+      )}
     </aside>
   </div>
   <div id="config-realce" hidden data-contagem={t.realceContagem} data-anterior={t.realceAnterior}
