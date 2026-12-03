@@ -34,6 +34,7 @@ const T = {
       { nome: 'Madeira Cultural', texto: 'Projetos culturais da região' },
     ],
     colecoesPrep: [
+      { nome: 'Livros', texto: 'Livros sobre a Madeira em domínio público, com pesquisa no texto e download' },
       { nome: 'Áudio', texto: 'Gravações, entrevistas e podcasts, com transcrição pesquisável' },
       { nome: 'Vídeo', texto: 'Documentários, entrevistas e registos audiovisuais' },
       { nome: 'Jornais', texto: 'Jornais madeirenses digitalizados, com texto pesquisável' },
@@ -97,6 +98,7 @@ const T = {
       { nome: 'Madeira Cultural', texto: 'Cultural projects from the region' },
     ],
     colecoesPrep: [
+      { nome: 'Books', texto: 'Public-domain books about Madeira, with full-text search and download' },
       { nome: 'Audio', texto: 'Recordings, interviews and podcasts, with searchable transcripts' },
       { nome: 'Video', texto: 'Documentaries, interviews and audiovisual records' },
       { nome: 'Newspapers', texto: 'Digitised Madeiran newspapers, with searchable text' },
@@ -160,6 +162,7 @@ const T = {
       { nome: 'Madeira Cultural', texto: 'Proyectos culturales de la región' },
     ],
     colecoesPrep: [
+      { nome: 'Libros', texto: 'Libros sobre Madeira de dominio público, con búsqueda en el texto y descarga' },
       { nome: 'Audio', texto: 'Grabaciones, entrevistas y pódcasts, con transcripción buscable' },
       { nome: 'Vídeo', texto: 'Documentales, entrevistas y registros audiovisuales' },
       { nome: 'Periódicos', texto: 'Periódicos madeirenses digitalizados, con texto buscable' },
