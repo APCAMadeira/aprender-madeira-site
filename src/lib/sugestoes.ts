@@ -55,7 +55,8 @@ export function ligarSugestoes(campo: HTMLInputElement, o: Opcoes) {
       if (o.chave) cabecalhos.Authorization = `Bearer ${o.chave}`;
       const r = await fetch(`${o.url}/indexes/entradas/search`, {
         method: 'POST', headers: cabecalhos,
-        body: JSON.stringify({ q, limit: 6, filter: `l = ${o.lingua}`, attributesToRetrieve: ['t', 'u', 'k'] }),
+        // Só nos títulos: enquanto se escreve, espera-se ver entradas com esse nome
+        body: JSON.stringify({ q, limit: 6, filter: `l = ${o.lingua}`, attributesToSearchOn: ['t'], attributesToRetrieve: ['t', 'u', 'k'] }),
       });
       if (!r.ok || meu !== pedido) return;
       itens = ((await r.json()).hits ?? []) as Sugestao[];
