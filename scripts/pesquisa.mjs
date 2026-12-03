@@ -38,10 +38,14 @@ export const DEF_LIVROS = {
 };
 
 async function meili(metodo, caminho, corpo) {
+  // Content-Type só quando há corpo: um DELETE com Content-Type e sem corpo fica à espera no Meilisearch.
+  const cabecalhos = { Authorization: `Bearer ${CHAVE}` };
+  if (corpo !== undefined) cabecalhos['Content-Type'] = 'application/json';
   const r = await fetch(`${URL_M}${caminho}`, {
     method: metodo,
-    headers: { Authorization: `Bearer ${CHAVE}`, 'Content-Type': 'application/json' },
+    headers: cabecalhos,
     body: corpo === undefined ? undefined : JSON.stringify(corpo),
+    signal: AbortSignal.timeout(120_000),
   });
   const texto = await r.text();
   const dados = texto ? JSON.parse(texto) : null;
