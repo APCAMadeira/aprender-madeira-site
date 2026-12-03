@@ -1,22 +1,25 @@
 // Envia para o Meilisearch os documentos gerados na construção (dist/pesquisa-documentos.json)
 // e apaga o ficheiro de dist/, para não ficar público.
-// Reconstrói o índice ao lado («entradas_novo») e troca-o pelo atual no fim, por isso a pesquisa
-// nunca fica vazia nem a meio. Também garante que o índice dos livros existe, com as definições certas.
+// Atualiza o índice «entradas» no próprio sítio e só envia o que mudou: cada documento leva uma
+// impressão digital («h»); os que já estão iguais no Meilisearch não são reenviados, e os que
+// deixaram de existir são apagados. Assim gasta pouca memória (o servidor tem 8 GB para tudo).
+// Também garante que o índice dos livros existe, com as definições certas.
 // Uso (no servidor, depois de «astro build»): node scripts/pesquisa.mjs
 // Variáveis: MEILI_URL (ex.: http://127.0.0.1:7700) e MEILI_CHAVE_INDEXACAO (nunca a chave de pesquisa).
 // Sem elas, só apaga o ficheiro. Um erro no Meilisearch não impede a publicação do site.
 import { readFile, rm } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 
 const FICHEIRO = 'dist/pesquisa-documentos.json';
 const URL_M = process.env.MEILI_URL?.replace(/\/$/, '');
 const CHAVE = process.env.MEILI_CHAVE_INDEXACAO;
-const LOTE = 400;
+const LOTE = 200;
 
 // Definições do índice das entradas
 export const DEF_ENTRADAS = {
   searchableAttributes: ['t', 'a', 'r', 'texto'],
-  displayedAttributes: ['id', 'l', 's', 'u', 't', 'k', 'a', 'r', 'texto', 'temas'],
+  displayedAttributes: ['id', 'h', 'l', 's', 'u', 't', 'k', 'a', 'r', 'texto', 'temas'],
   filterableAttributes: ['l', 'k', 'temas', 'subtemas'],
   sortableAttributes: ['t'],
   localizedAttributes: [
@@ -77,6 +80,16 @@ async function garantirIndice(uid, definicoes) {
   await esperar((await meili('PATCH', `/indexes/${uid}/settings`, definicoes)).dados);
 }
 
+async function existentes(uid) {
+  const mapa = new Map();
+  for (let offset = 0; ; offset += 1000) {
+    const { dados } = await meili('GET', `/indexes/${uid}/documents?fields=id,h&limit=1000&offset=${offset}`);
+    for (const d of dados.results ?? []) mapa.set(String(d.id), d.h ?? '');
+    if (!dados.results?.length || offset + 1000 >= dados.total) break;
+  }
+  return mapa;
+}
+
 async function principal() {
   if (!existsSync(FICHEIRO)) {
     console.log('pesquisa: não há documentos para enviar');
@@ -87,22 +100,25 @@ async function principal() {
     return;
   }
   const documentos = JSON.parse(await readFile(FICHEIRO, 'utf-8'));
+  for (const d of documentos) d.h = createHash('sha1').update(JSON.stringify(d)).digest('hex').slice(0, 16);
   await garantirIndice('entradas', DEF_ENTRADAS);
   await garantirIndice('livros_paginas', DEF_LIVROS);
-  // índice novo ao lado, depois troca
-  await apagarSeExistir('entradas_novo');
-  await garantirIndice('entradas_novo', DEF_ENTRADAS);
-  for (let i = 0; i < documentos.length; i += LOTE) {
-    await esperar((await meili('POST', '/indexes/entradas_novo/documents', documentos.slice(i, i + LOTE))).dados);
+  await apagarSeExistir('entradas_novo'); // restos do método antigo
+  const atuais = await existentes('entradas');
+  const novos = new Set(documentos.map((d) => d.id));
+  const enviar = documentos.filter((d) => atuais.get(d.id) !== d.h);
+  const apagar = [...atuais.keys()].filter((id) => !novos.has(id));
+  for (let i = 0; i < enviar.length; i += LOTE) {
+    await esperar((await meili('POST', '/indexes/entradas/documents', enviar.slice(i, i + LOTE))).dados);
   }
-  const { dados: novo } = await meili('GET', '/indexes/entradas_novo/stats');
-  if (novo.numberOfDocuments !== documentos.length) {
-    throw new Error(`índice novo com ${novo.numberOfDocuments} documentos em vez de ${documentos.length}`);
+  for (let i = 0; i < apagar.length; i += 1000) {
+    await esperar((await meili('POST', '/indexes/entradas/documents/delete-batch', apagar.slice(i, i + 1000))).dados);
   }
-  await esperar((await meili('POST', '/swap-indexes', [{ indexes: ['entradas', 'entradas_novo'] }])).dados);
-  await apagarSeExistir('entradas_novo');
-  const porLingua = documentos.reduce((n, d) => ({ ...n, [d.l]: (n[d.l] ?? 0) + 1 }), {});
-  console.log(`pesquisa: ${documentos.length} documentos no Meilisearch`, porLingua);
+  const { dados: stats } = await meili('GET', '/indexes/entradas/stats');
+  if (stats.numberOfDocuments !== documentos.length) {
+    throw new Error(`o índice ficou com ${stats.numberOfDocuments} documentos em vez de ${documentos.length}`);
+  }
+  console.log(`pesquisa: ${documentos.length} documentos no Meilisearch (${enviar.length} enviados, ${apagar.length} apagados)`);
 }
 
 try {
