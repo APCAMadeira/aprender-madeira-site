@@ -1,0 +1,27 @@
+---
+// Página da equipa de gestão, igual nas três línguas.
+import Base from '../layouts/Base.astro';
+import type { Lingua } from '../lib/dados';
+import { EQUIPA, EM_CONSTITUICAO } from '../lib/equipa';
+import { textos } from '../lib/textos';
+
+interface Props { lingua: Lingua }
+const { lingua } = Astro.props;
+const t = textos(lingua);
+---
+<Base lingua={lingua} titulo={t.equipaTitulo} alternativas={{ pt: '/equipa/', en: '/en/equipa/', es: '/es/equipa/' }}>
+  <div class="contentor seccao" style="padding-top: 40px">
+    <h1 style="margin: 0 0 16px; font-size: clamp(36px, 5vw, 52px)">{t.equipaTitulo}</h1>
+    <p style="max-width: 40em; margin: 0 0 32px">{t.equipaTexto}</p>
+    <div class="grelha">
+      {EQUIPA.map((f) => (
+        <section class="cartao">
+          <span class="etiqueta">{f.funcao[lingua]}</span>
+          {f.emConstituicao
+            ? <p class="quem">{EM_CONSTITUICAO[lingua]}</p>
+            : f.nomes.map((n) => <h3>{n}</h3>)}
+        </section>
+      ))}
+    </div>
+  </div>
+</Base>
