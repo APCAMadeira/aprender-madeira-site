@@ -29,7 +29,7 @@ for (const [a, b] of PARES) {
 export const DEF_ENTRADAS = {
   searchableAttributes: ['t', 'a', 'r', 'texto'],
   displayedAttributes: ['id', 'h', 'l', 's', 'u', 't', 'k', 'a', 'r', 'texto', 'temas'],
-  filterableAttributes: ['l', 'k', 'temas', 'subtemas'],
+  filterableAttributes: ['l', 'k', 'temas', 'subtemas', 'sec'],
   sortableAttributes: ['t'],
   localizedAttributes: [
     { attributePatterns: ['*'], locales: ['por', 'eng', 'spa'] },

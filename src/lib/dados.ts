@@ -41,6 +41,8 @@ export interface Entrada {
   traducoes: Traducao[];
   doi?: string;
   etiquetas?: Etiqueta[];
+  /** Séculos da entrada (ex.: [19, 20]), para o filtro da pesquisa; vazio quando não tem período. */
+  seculos?: number[];
 }
 export interface FotoAbertura { id: string; legenda: string; alt: string }
 export interface Acervo {
@@ -84,7 +86,7 @@ async function api<T>(caminho: string): Promise<T> {
 }
 
 const CAMPOS = [
-  'id', 'slug', 'titulo', 'tipo', 'resumo', 'corpo', 'data_publicacao', 'data_atualizacao', 'doi',
+  'id', 'slug', 'titulo', 'tipo', 'resumo', 'corpo', 'data_publicacao', 'data_atualizacao', 'doi', 'seculo_inicio', 'seculo_fim',
   'autores.papel', 'autores.ordem', 'autores.autores_id.nome', 'autores.autores_id.slug', 'autores.autores_id.nome_citacao',
   'categorias.categorias_id.slug', 'categorias.categorias_id.nome', 'categorias.categorias_id.pai.slug',
   'imagens.ordem', 'imagens.legenda', 'imagens.creditos',
@@ -95,6 +97,13 @@ const CAMPOS = [
   'translations.languages_code', 'translations.titulo', 'translations.slug', 'translations.resumo',
   'translations.corpo', 'translations.estado_traducao', 'translations.origem_traducao',
 ].join(',');
+
+// Lista de séculos entre o inicial e o final (ex.: 18 e 20 → [18, 19, 20]); só com os dois preenchidos.
+function seculosDe(inicio: unknown, fim: unknown): number[] {
+  const a = Number(inicio), b = Number(fim);
+  if (!Number.isInteger(a) || !Number.isInteger(b) || a < 1 || b > 21 || a > b) return [];
+  return Array.from({ length: b - a + 1 }, (_, i) => a + i);
+}
 
 async function doDirectus(): Promise<Acervo> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -112,6 +121,7 @@ async function doDirectus(): Promise<Acervo> {
     dataPublicacao: e.data_publicacao,
     dataAtualizacao: e.data_atualizacao,
     doi: e.doi ?? '',
+    seculos: seculosDe(e.seculo_inicio, e.seculo_fim),
     autores: (e.autores ?? [])
       .filter((a: any) => a.autores_id)
       .sort((a: any, b: any) => (a.ordem ?? 0) - (b.ordem ?? 0))

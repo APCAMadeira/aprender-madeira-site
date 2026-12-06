@@ -26,6 +26,7 @@ export async function GET() {
         texto: textoSimples(c.corpo),
         temas: [...new Set(e.categorias.map((x) => x.tema))],
         subtemas: e.categorias.map((x) => x.slug),
+        sec: e.seculos ?? [],
       });
     }
   }

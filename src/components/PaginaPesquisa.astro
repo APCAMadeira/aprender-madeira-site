@@ -15,6 +15,12 @@ const meili = { url: import.meta.env.PUBLIC_MEILI_URL ?? '', chave: import.meta.
 const caminho = (l: Lingua) => `${PREFIXO[l]}/pesquisa/`;
 const acervo = await carregarAcervo();
 const nomesTemas = Object.fromEntries(acervo.temas.map((x) => [x.slug, nomeTema(x.nome, lingua)]));
+// Nomes dos séculos para o filtro: numeração romana em PT e ES, ordinal em inglês (19th c.).
+const romano = (n: number) => [['X', 10], ['IX', 9], ['V', 5], ['IV', 4], ['I', 1]].reduce(
+  (acc, [r, v]) => { while (acc.n >= (v as number)) { acc.s += r; acc.n -= v as number; } return acc; }, { s: '', n }).s;
+const ordinal = (n: number) => `${n}${n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th'} c.`;
+const nomesSeculos = Object.fromEntries(Array.from({ length: 21 }, (_, i) => i + 1)
+  .map((n) => [String(n), lingua === 'en' ? ordinal(n) : `${lingua === 'es' ? 's.' : 'séc.'} ${romano(n)}`]));
 ---
 <Base lingua={lingua} titulo={t.pesquisaTitulo} alternativas={{ pt: caminho('pt'), en: caminho('en'), es: caminho('es') }} pesquisaNoTopo={false}>
   <div class="contentor seccao" style="padding-top: 40px; max-width: 900px">
@@ -31,8 +37,8 @@ const nomesTemas = Object.fromEntries(acervo.temas.map((x) => [x.slug, nomeTema(
   </div>
   <div id="config" hidden data-lingua={lingua} data-meili-url={meili.url} data-meili-chave={meili.chave}
     data-resultados={t.resultadosPara(0, '§')} data-vazio={t.semResultados} data-prefixo={PREFIXO[lingua]}
-    data-tipos={JSON.stringify(t.tipos)} data-temas={JSON.stringify(nomesTemas)}
-    data-rotulo-temas={t.temas} data-rotulo-tipos={t.filtroTipo} data-tirar-filtro={t.tirarFiltro}></div>
+    data-tipos={JSON.stringify(t.tipos)} data-temas={JSON.stringify(nomesTemas)} data-seculos={JSON.stringify(nomesSeculos)}
+    data-rotulo-temas={t.temas} data-rotulo-tipos={t.filtroTipo} data-rotulo-seculos={t.filtroSeculo} data-tirar-filtro={t.tirarFiltro}></div>
 </Base>
 
 <script>
@@ -44,6 +50,8 @@ const nomesTemas = Object.fromEntries(acervo.temas.map((x) => [x.slug, nomeTema(
   const q = parametros.get('q')?.trim() ?? '';
   const filtroTema = parametros.get('tema') ?? '';
   const filtroTipo = parametros.get('tipo') ?? '';
+  const filtroSeculo = (parametros.get('seculo') ?? '').replace(/\D/g, '');
+  const nomesSeculos = JSON.parse(cfg.seculos || '{}') as Record<string, string>;
   const nomesTemas = JSON.parse(cfg.temas || '{}') as Record<string, string>;
   const caixaFiltros = document.getElementById('filtros')!;
   const campo = document.getElementById('q') as HTMLInputElement;
@@ -85,15 +93,17 @@ const nomesTemas = Object.fromEntries(acervo.temas.map((x) => [x.slug, nomeTema(
   }
 
   // Filtros: ligações para a mesma pesquisa com ou sem o filtro (o endereço pode ser partilhado)
-  const comFiltro = (chave: 'tema' | 'tipo', valor: string) => {
+  const comFiltro = (chave: 'tema' | 'tipo' | 'seculo', valor: string) => {
     const p = new URLSearchParams(location.search);
     if (p.get(chave) === valor) p.delete(chave); else p.set(chave, valor);
     return `?${p.toString()}`;
   };
   function mostrarFiltros(facetas: Record<string, Record<string, number>>) {
     caixaFiltros.replaceChildren();
-    const grupo = (rotulo: string, chave: 'tema' | 'tipo', contagens: Record<string, number>, nomes: Record<string, string>, ativo: string) => {
-      const pares = Object.entries(contagens).filter(([v]) => nomes[v]).sort((a, b) => b[1] - a[1]);
+    const grupo = (rotulo: string, chave: 'tema' | 'tipo' | 'seculo', contagens: Record<string, number>, nomes: Record<string, string>, ativo: string) => {
+      // Os séculos seguem a ordem cronológica; os outros filtros, do mais frequente para o menos.
+      const pares = Object.entries(contagens).filter(([v]) => nomes[v])
+        .sort((a, b) => chave === 'seculo' ? Number(a[0]) - Number(b[0]) : b[1] - a[1]);
       if (!pares.length && !ativo) return;
       const div = document.createElement('div');
       div.className = 'grupo-filtro';
@@ -113,6 +123,7 @@ const nomesTemas = Object.fromEntries(acervo.temas.map((x) => [x.slug, nomeTema(
     };
     grupo(cfg.rotuloTemas ?? '', 'tema', facetas.temas ?? {}, nomesTemas, filtroTema);
     grupo(cfg.rotuloTipos ?? '', 'tipo', facetas.k ?? {}, tipos, filtroTipo);
+    grupo(cfg.rotuloSeculos ?? '', 'seculo', facetas.sec ?? {}, nomesSeculos, filtroSeculo);
     caixaFiltros.hidden = !caixaFiltros.children.length;
   }
 
@@ -135,8 +146,9 @@ const nomesTemas = Object.fromEntries(acervo.temas.map((x) => [x.slug, nomeTema(
           body: JSON.stringify({
             q, limit: 100,
             filter: [`l = ${cfg.lingua}`, ...(filtroTema ? [`temas = "${filtroTema.replace(/"/g, '')}"`] : []),
-              ...(filtroTipo ? [`k = "${filtroTipo.replace(/"/g, '')}"`] : [])],
-            facets: ['temas', 'k'],
+              ...(filtroTipo ? [`k = "${filtroTipo.replace(/"/g, '')}"`] : []),
+              ...(filtroSeculo ? [`sec = ${filtroSeculo}`] : [])],
+            facets: ['temas', 'k', 'sec'],
             attributesToRetrieve: ['s', 'u', 't', 'k', 'a', 'r'],
             attributesToCrop: ['texto:32'], attributesToHighlight: ['texto'],
             highlightPreTag: '⟦', highlightPostTag: '⟧', cropMarker: '…',
