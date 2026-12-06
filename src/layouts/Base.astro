@@ -26,6 +26,8 @@ const canonico = new URL(Astro.url.pathname, site).href;
 const tituloCompleto = titulo === 'Aprender Madeira' ? titulo : `${titulo} — Aprender Madeira`;
 const naoIndexar = process.env.NAO_INDEXAR === '1';
 const meili = { url: import.meta.env.PUBLIC_MEILI_URL ?? '', chave: import.meta.env.PUBLIC_MEILI_CHAVE ?? '' };
+// Contador de visitas sem cookies (Umami, no servidor da APCA). Sem as variáveis, o site não conta visitas.
+const umami = { url: (import.meta.env.PUBLIC_UMAMI_URL ?? '').replace(/\/$/, ''), id: import.meta.env.PUBLIC_UMAMI_ID ?? '' };
 ---
 <!doctype html>
 <html lang={CODIGO_HTML[lingua]}>
@@ -48,6 +50,7 @@ const meili = { url: import.meta.env.PUBLIC_MEILI_URL ?? '', chave: import.meta.
     {naoIndexar && <meta name="robots" content="noindex, nofollow" />}
     <link rel="icon" type="image/png" href="/favicon.png" />
     <slot name="cabeca" />
+    {umami.url && umami.id && <script is:inline defer src={`${umami.url}/script.js`} data-website-id={umami.id} data-do-not-track="true"></script>}
   </head>
   <body>
     <a class="saltar" href="#conteudo">{t.saltar}</a>

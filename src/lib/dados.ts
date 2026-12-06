@@ -21,6 +21,10 @@ export interface Traducao {
   estado: string;
   origem: string;
 }
+// Palavra-chave aprovada, como etiqueta numa entrada (no máximo 15 por entrada, principais primeiro).
+export interface Etiqueta { slug: string; nomes: Record<Lingua, string>; principal: boolean }
+// Palavra-chave com página própria: entradas "sobre" (ligações aprovadas) e "também referido em" (propostas).
+export interface Termo { slug: string; tipo: string; nomes: Record<Lingua, string>; ordenacao: string; sobre: string[]; referido: string[] }
 export interface Entrada {
   slug: string;
   titulo: string;
@@ -36,6 +40,7 @@ export interface Entrada {
   relacionadas: Ligacao[];
   traducoes: Traducao[];
   doi?: string;
+  etiquetas?: Etiqueta[];
 }
 export interface FotoAbertura { id: string; legenda: string; alt: string }
 export interface Acervo {
@@ -45,6 +50,7 @@ export interface Acervo {
   temas: Tema[];
   entradas: Entrada[];
   abertura: FotoAbertura[];
+  termos?: Termo[];
 }
 
 const DIRECTUS_URL = process.env.DIRECTUS_URL?.replace(/\/$/, '');
@@ -78,7 +84,7 @@ async function api<T>(caminho: string): Promise<T> {
 }
 
 const CAMPOS = [
-  'slug', 'titulo', 'tipo', 'resumo', 'corpo', 'data_publicacao', 'data_atualizacao', 'doi',
+  'id', 'slug', 'titulo', 'tipo', 'resumo', 'corpo', 'data_publicacao', 'data_atualizacao', 'doi',
   'autores.papel', 'autores.ordem', 'autores.autores_id.nome', 'autores.autores_id.slug', 'autores.autores_id.nome_citacao',
   'categorias.categorias_id.slug', 'categorias.categorias_id.nome', 'categorias.categorias_id.pai.slug',
   'imagens.ordem', 'imagens.legenda', 'imagens.creditos',
@@ -145,6 +151,8 @@ async function doDirectus(): Promise<Acervo> {
   for (const e of entradas) tipos[e.tipo] = (tipos[e.tipo] ?? 0) + 1;
   const autores = new Set(entradas.flatMap((e) => e.autores.map((a) => a.slug || a.nome)));
 
+  const termos = await palavrasChave(brutas, entradas);
+
   return {
     origem: 'directus',
     totais: {
@@ -157,7 +165,63 @@ async function doDirectus(): Promise<Acervo> {
     temas,
     entradas: entradas.map(completarRelacionadas(entradas)),
     abertura: await fotosAbertura(),
+    termos,
   };
+}
+
+// Palavras-chave aprovadas e respetivas ligações. As ligações aprovadas dão as etiquetas da entrada e a lista
+// "sobre" de cada termo; as ligações em proposta aparecem só na página do termo, em "também referido em"
+// (decisão de 05/12/2026). Sem permissão de leitura no Directus, o site continua sem palavras-chave.
+async function palavrasChave(brutas: any[], entradas: Entrada[]): Promise<Termo[]> {
+  let lista: any[]; let ligacoes: any[];
+  try {
+    lista = await api<any[]>('/items/palavras_chave?limit=-1&filter[estado][_eq]=aprovada&fields=id,termo,slug,tipo,forma_ordenacao,translations.termo,translations.languages_code');
+    ligacoes = await api<any[]>('/items/entradas_palavras_chave?limit=-1&filter[estado][_neq]=rejeitada&fields=entradas_id,palavras_chave_id,relevancia,estado');
+  } catch {
+    return [];
+  }
+  const slugEntrada = new Map<number, string>(brutas.map((e: any) => [e.id, e.slug]));
+  const porSlug = new Map(entradas.map((e) => [e.slug, e]));
+  const termos = new Map<number, Termo>();
+  for (const k of lista) {
+    const nomes = { pt: k.termo, en: k.termo, es: k.termo } as Record<Lingua, string>;
+    for (const t of k.translations ?? []) if (MAPA_LINGUAS[t.languages_code] && t.termo) nomes[MAPA_LINGUAS[t.languages_code]] = t.termo;
+    const slug = k.slug || criarSlug(k.termo);
+    if (slug) termos.set(k.id, { slug, tipo: k.tipo ?? 'assunto', nomes, ordenacao: k.forma_ordenacao || k.termo, sobre: [], referido: [] });
+  }
+  const etiquetas = new Map<string, Etiqueta[]>();
+  for (const l of ligacoes) {
+    const termo = termos.get(l.palavras_chave_id);
+    const slug = slugEntrada.get(l.entradas_id);
+    if (!termo || !slug || !porSlug.has(slug)) continue;
+    if (l.estado === 'aprovada') {
+      if (!termo.sobre.includes(slug)) termo.sobre.push(slug);
+      const lista = etiquetas.get(slug) ?? [];
+      if (!lista.some((x) => x.slug === termo.slug)) lista.push({ slug: termo.slug, nomes: termo.nomes, principal: l.relevancia === 'principal' });
+      etiquetas.set(slug, lista);
+    } else if (!termo.referido.includes(slug)) {
+      termo.referido.push(slug);
+    }
+  }
+  for (const t of termos.values()) t.referido = t.referido.filter((s) => !t.sobre.includes(s));
+  for (const e of entradas) {
+    e.etiquetas = (etiquetas.get(e.slug) ?? [])
+      .sort((a, b) => Number(b.principal) - Number(a.principal) || a.nomes.pt.localeCompare(b.nomes.pt, 'pt'))
+      .slice(0, 15);
+  }
+  // Um slug por termo: se dois termos tiverem o mesmo, fica o que tem mais entradas.
+  const unicos = new Map<string, Termo>();
+  for (const t of termos.values()) {
+    if (!t.sobre.length && !t.referido.length) continue;
+    const ja = unicos.get(t.slug);
+    if (!ja || ja.sobre.length + ja.referido.length < t.sobre.length + t.referido.length) unicos.set(t.slug, t);
+  }
+  return [...unicos.values()];
+}
+
+function criarSlug(texto: string): string {
+  return (texto ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 }
 
 // Fotografias da abertura: a pasta "Abertura do site" no Directus; se não existir, dados/abertura.json.

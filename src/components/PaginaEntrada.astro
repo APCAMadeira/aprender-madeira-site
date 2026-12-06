@@ -4,7 +4,7 @@ import type { Entrada, Lingua } from '../lib/dados';
 import { LARGURAS, carregarAcervo, imagensDoTexto, urlImagem } from '../lib/dados';
 import {
   ajustarLigacoes, carregarCitacoes, conteudo, excerto, minutosLeitura, nomeCitacao,
-  separarReferencias, temTraducao, urlEntrada,
+  separarReferencias, temTraducao, urlEntrada, urlTermo,
 } from '../lib/entradas';
 import { LINGUAS, PREFIXO, formatarData, nomeTema, textos } from '../lib/textos';
 import { tituloApresentacao } from '../lib/titulos';
@@ -20,7 +20,9 @@ const c = conteudo(e, lingua);
 const titulo = tituloApresentacao(c.titulo, e.tipo, Boolean(c.traducao));
 const comTraducao = new Set(acervo.entradas.filter((x) => temTraducao(x, lingua)).map((x) => x.slug));
 const corpo = imagensDoTexto(ajustarLigacoes(c.corpo, lingua, comTraducao));
-const automatica = c.traducao && /autom/i.test(`${c.traducao.origem} ${c.traducao.estado}`);
+// O aviso sai quando a tradução fica marcada como revista ou aprovada no Directus.
+const automatica = c.traducao && !['revista', 'aprovada'].includes(c.traducao.estado)
+  && /autom/i.test(`${c.traducao.origem} ${c.traducao.estado}`);
 
 const alternativas = Object.fromEntries(
   LINGUAS.filter((l) => temTraducao(e, l)).map((l) => [l, urlEntrada(e, l)]),
@@ -153,6 +155,9 @@ const linguaWikipedia = (l?: string) => t.linguas[l ?? 'pt'] ?? l ?? '';
         <div><dt>{e.autores.length > 1 ? t.autores : t.autor}</dt><dd>{e.autores.map((a) => a.nome).join(', ')}</dd></div>
         {subtemas.length > 0 && (
           <div><dt>{t.subtemas}</dt><dd class="chips">{subtemas.map((s) => <a href={`${p}/temas/${s.tema}/#${s.slug}`}>{s.nome}</a>)}</dd></div>
+        )}
+        {(e.etiquetas ?? []).length > 0 && (
+          <div><dt>{t.palavrasChave}</dt><dd class="chips">{(e.etiquetas ?? []).map((k) => <a href={urlTermo(k.slug, lingua)}>{k.nomes[lingua]}</a>)}</dd></div>
         )}
         {citacoes.length > 0 && <div><dt>{t.citacoes}</dt><dd><a href="#citado-em">{t.citacoesEncontradas(citacoes.length)}</a></dd></div>}
         <div><dt>{t.enderecoPermanente}</dt><dd>{enderecoPermanente}</dd></div>

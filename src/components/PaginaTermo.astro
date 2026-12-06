@@ -1,0 +1,58 @@
+---
+// Página de uma palavra-chave: primeiro as entradas sobre o termo (ligações aprovadas),
+// depois as entradas onde é só referido (ligações em proposta). Decisão de 05/12/2026.
+import Base from '../layouts/Base.astro';
+import type { Entrada, Lingua, Termo } from '../lib/dados';
+import { carregarAcervo } from '../lib/dados';
+import { conteudo, urlEntrada, urlTermo } from '../lib/entradas';
+import { LINGUAS, textos } from '../lib/textos';
+import { tituloApresentacao } from '../lib/titulos';
+
+interface Props { termo: Termo; lingua: Lingua }
+const { termo, lingua } = Astro.props;
+const t = textos(lingua);
+const acervo = await carregarAcervo();
+const porSlug = new Map(acervo.entradas.map((e) => [e.slug, e]));
+const nome = termo.nomes[lingua];
+const lista = (slugs: string[]) => slugs
+  .map((s) => porSlug.get(s))
+  .filter((e): e is Entrada => Boolean(e))
+  .map((e) => ({ e, c: conteudo(e, lingua) }))
+  .sort((a, b) => a.c.titulo.localeCompare(b.c.titulo, lingua));
+const sobre = lista(termo.sobre);
+const referido = lista(termo.referido);
+const alternativas = Object.fromEntries(LINGUAS.map((l) => [l, urlTermo(termo.slug, l)])) as Record<Lingua, string>;
+---
+<Base lingua={lingua} titulo={nome} descricao={t.termoTotal(sobre.length, referido.length)} alternativas={alternativas}>
+  <div class="contentor seccao" style="padding-top: 40px">
+    <span class="etiqueta">{t.palavrasChave} · {t.termoTipos[termo.tipo] ?? termo.tipo}</span>
+    <h1 style="margin: 12px 0 12px; font-size: clamp(36px, 5vw, 52px)">{nome}</h1>
+    <p style="margin: 0 0 24px; color: var(--cinza)">{t.termoTotal(sobre.length, referido.length)}</p>
+    {sobre.length > 0 && (
+      <section style="margin-top: 32px">
+        <h2 style="font-size: 26px; margin: 0 0 8px">{t.termoSobre(nome)} <span style="color: var(--cinza); font-weight: 400">({sobre.length})</span></h2>
+        <ul class="resultados" style="margin-top: 0">
+          {sobre.map(({ e, c }) => (
+            <li>
+              <a href={urlEntrada(e, lingua)}>{tituloApresentacao(c.titulo, e.tipo, Boolean(c.traducao))}</a>
+              <p>{t.tipos[e.tipo] ?? e.tipo} · {e.autores.map((a) => a.nome).join(', ')}</p>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )}
+    {referido.length > 0 && (
+      <section style="margin-top: 32px">
+        <h2 style="font-size: 22px; margin: 0 0 8px">{t.termoReferido} <span style="color: var(--cinza); font-weight: 400">({referido.length})</span></h2>
+        <ul class="resultados" style="margin-top: 0">
+          {referido.map(({ e, c }) => (
+            <li>
+              <a href={urlEntrada(e, lingua)}>{tituloApresentacao(c.titulo, e.tipo, Boolean(c.traducao))}</a>
+              <p>{t.tipos[e.tipo] ?? e.tipo}</p>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )}
+  </div>
+</Base>

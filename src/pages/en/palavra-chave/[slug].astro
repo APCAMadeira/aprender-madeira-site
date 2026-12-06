@@ -1,0 +1,12 @@
+---
+// Página de cada palavra-chave aprovada (en).
+import PaginaTermo from '../../../components/PaginaTermo.astro';
+import { carregarAcervo } from '../../../lib/dados';
+
+export async function getStaticPaths() {
+  const acervo = await carregarAcervo();
+  return (acervo.termos ?? []).map((termo) => ({ params: { slug: termo.slug }, props: { termo } }));
+}
+const { termo } = Astro.props;
+---
+<PaginaTermo termo={termo} lingua="en" />

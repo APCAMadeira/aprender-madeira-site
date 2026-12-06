@@ -11,6 +11,11 @@ export function urlEntrada(e: Pick<Entrada, 'slug' | 'traducoes'>, l: Lingua): s
   return `${PREFIXO[l]}/article/${t?.slug || e.slug}/`;
 }
 
+// Página de uma palavra-chave, na língua pedida.
+export function urlTermo(slug: string, l: Lingua): string {
+  return `${PREFIXO[l]}/palavra-chave/${slug}/`;
+}
+
 export function temTraducao(e: Entrada, l: Lingua): boolean {
   return l === 'pt' || e.traducoes.some((t) => t.lingua === l);
 }
