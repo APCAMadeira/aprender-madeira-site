@@ -70,7 +70,7 @@ export function separarReferencias(fontes: { referencia: string }[]): string[] {
     .filter((r) => r.length > 3);
 }
 
-export interface Citacao { fonte: string; lingua?: string; titulo: string; url: string }
+export interface Citacao { fonte: string; lingua?: string; titulo: string; url: string; ano?: number; tipo?: string }
 export interface TrabalhoCientifico { titulo: string; ano?: number; autores: string[]; publicacao?: string; url: string }
 export interface Citacoes {
   geradoEm?: string; paginasWikipedia: number; porEntrada: Record<string, Citacao[]>; trabalhosCientificos?: TrabalhoCientifico[];
@@ -81,9 +81,48 @@ export function carregarCitacoes(): Promise<Citacoes> {
   if (!cacheCitacoes) {
     cacheCitacoes = (async () => {
       const ficheiro = process.env.CITACOES_FICHEIRO || 'dados/citacoes.json';
-      if (!existsSync(ficheiro)) return { paginasWikipedia: 0, porEntrada: {} };
-      return JSON.parse(await readFile(ficheiro, 'utf-8')) as Citacoes;
+      const base: Citacoes = existsSync(ficheiro)
+        ? (JSON.parse(await readFile(ficheiro, 'utf-8')) as Citacoes)
+        : { paginasWikipedia: 0, porEntrada: {} };
+      // As citações confirmadas pela equipa no Directus aparecem primeiro, antes das da Wikipédia.
+      const confirmadas: Record<string, Citacao[]> = {};
+      for (const { slug, citacao } of await citacoesConfirmadas()) (confirmadas[slug] ??= []).push(citacao);
+      for (const [slug, lista] of Object.entries(confirmadas)) base.porEntrada[slug] = [...lista, ...(base.porEntrada[slug] ?? [])];
+      return base;
     })();
   }
   return cacheCitacoes;
+}
+
+// Citações confirmadas pela equipa (coleção «citacoes» do Directus, criada a 10/12/2026). O utilizador do site
+// só vê as confirmadas de entradas publicadas. Lidas a cada reconstrução; se o Directus falhar, o site continua sem elas.
+async function citacoesConfirmadas(): Promise<{ slug: string; citacao: Citacao }[]> {
+  const base = process.env.DIRECTUS_URL?.replace(/\/$/, '');
+  const chave = process.env.DIRECTUS_TOKEN;
+  if (!base || !chave) return [];
+  try {
+    const p = new URLSearchParams({ limit: '-1', fields: 'referencia,tipo,ano,url,doi,entrada.slug', sort: '-ano' });
+    const r = await fetch(`${base}/items/citacoes?${p}`, { headers: { Authorization: `Bearer ${chave}` } });
+    if (!r.ok) {
+      console.warn(`Citações confirmadas: o Directus respondeu ${r.status}`);
+      return [];
+    }
+    const { data } = (await r.json()) as { data?: any[] };
+    return (data ?? [])
+      .filter((c) => c.entrada?.slug && c.referencia)
+      .map((c) => {
+        const doi = c.doi ? String(c.doi).replace(/^https?:\/\/(dx\.)?doi\.org\//, '') : '';
+        return {
+          slug: c.entrada.slug as string,
+          citacao: {
+            fonte: 'confirmada', titulo: String(c.referencia).trim(),
+            url: c.url || (doi ? `https://doi.org/${doi}` : ''),
+            ano: c.ano ?? undefined, tipo: c.tipo ?? undefined,
+          },
+        };
+      });
+  } catch (erro) {
+    console.warn('Citações confirmadas: sem resposta do Directus', (erro as Error).message);
+    return [];
+  }
 }

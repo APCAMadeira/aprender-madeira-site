@@ -127,8 +127,8 @@ const linguaWikipedia = (l?: string) => t.linguas[l ?? 'pt'] ?? l ?? '';
           <ul>
             {citacoes.map((ci) => (
               <li>
-                <span><strong>{ci.titulo}</strong><span>{ci.fonte === 'wikipedia' ? t.wikipediaEm(linguaWikipedia(ci.lingua)) : ci.fonte}</span></span>
-                <a href={ci.url} rel="noopener">{t.verCitacao}</a>
+                <span><strong>{ci.titulo}</strong><span>{ci.fonte === 'wikipedia' ? t.wikipediaEm(linguaWikipedia(ci.lingua)) : ci.fonte === 'confirmada' ? t.citacaoConfirmada : ci.fonte}</span></span>
+                {ci.url && <a href={ci.url} rel="noopener">{t.verCitacao}</a>}
               </li>
             ))}
           </ul>
