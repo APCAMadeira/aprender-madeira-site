@@ -15,19 +15,22 @@ TOKEN = open('/opt/aprendermadeira/env/operador.token').read().strip()
 SITE = '/opt/aprendermadeira/site'
 ESTADO = '/opt/aprendermadeira/site-dados/ultima-assinatura.txt'
 COLECOES = ['entradas', 'entradas_translations', 'entradas_imagens', 'entradas_categorias',
-            'entradas_autores', 'autores', 'categorias', 'fontes', 'citacoes']
+            'entradas_autores', 'autores', 'categorias', 'fontes', 'citacoes', 'multimedia', 'directus_files']
 
 
 def resumo(colecao):
+    # Os ficheiros (imagens e áudios, incluindo o estado dos direitos) vêm de /files, com modified_on
+    base = f'{URL}/files' if colecao == 'directus_files' else f'{URL}/items/{colecao}'
+    campo = 'modified_on' if colecao == 'directus_files' else 'date_updated'
     pedido = urllib.request.Request(
-        f'{URL}/items/{colecao}?aggregate[max]=date_updated&aggregate[count]=id',
+        f'{base}?aggregate[max]={campo}&aggregate[count]=id',
         headers={'Authorization': 'Bearer ' + TOKEN})
     try:
         with urllib.request.urlopen(pedido, timeout=30) as r:
             return json.dumps(json.loads(r.read())['data'], sort_keys=True)
     except Exception:
         try:  # coleções sem date_updated: só a contagem
-            pedido = urllib.request.Request(f'{URL}/items/{colecao}?aggregate[count]=id',
+            pedido = urllib.request.Request(f'{base}?aggregate[count]=id',
                                             headers={'Authorization': 'Bearer ' + TOKEN})
             with urllib.request.urlopen(pedido, timeout=30) as r:
                 return json.dumps(json.loads(r.read())['data'], sort_keys=True)
