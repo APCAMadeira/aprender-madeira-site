@@ -113,7 +113,7 @@ const linguaWikipedia = (l?: string) => t.linguas[l ?? 'pt'] ?? l ?? '';
                 {a.titulo && <strong>{a.titulo}</strong>}
                 <span>{[a.duracao ? duracaoTexto(a.duracao) : '', a.dataGravacao ?? '', a.creditos ?? ''].filter(Boolean).join(' · ')}</span>
               </figcaption>
-              <audio controls preload="metadata" src={a.url} data-audio={a.id}></audio>
+              <audio controls controlslist="nodownload" preload="metadata" src={a.url} data-audio={a.id}></audio>
               <button type="button" class="botao-contorno" data-acao="momento" data-audio={a.id} data-copiado={t.ligacaoCopiada}>{t.copiarMomento}</button>
             </figure>
           ))}
