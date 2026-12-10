@@ -15,7 +15,7 @@ TOKEN = open('/opt/aprendermadeira/env/operador.token').read().strip()
 SITE = '/opt/aprendermadeira/site'
 ESTADO = '/opt/aprendermadeira/site-dados/ultima-assinatura.txt'
 COLECOES = ['entradas', 'entradas_translations', 'entradas_imagens', 'entradas_categorias',
-            'entradas_autores', 'autores', 'categorias', 'fontes']
+            'entradas_autores', 'autores', 'categorias', 'fontes', 'citacoes']
 
 
 def resumo(colecao):
