@@ -20,14 +20,14 @@ flock -w 3600 9 || { echo "$(date '+%F %T') outra publicação em curso; desisto
 
 cd "$SITE"
 git pull -q --ff-only
-mkdir -p "$PERSISTENTE/imagens"
+mkdir -p "$PERSISTENTE/imagens" "$PERSISTENTE/audio"
 
 PASSOS="npm ci --no-audit --no-fund --loglevel=error"
 if [ "${1:-}" = "--semanal" ]; then
   PASSOS="$PASSOS && node scripts/citacoes.mjs"
 fi
 # pesquisa.mjs envia o texto das entradas ao Meilisearch e apaga de dist/ o ficheiro com os documentos
-PASSOS="$PASSOS && node scripts/imagens.mjs && npx astro build && node scripts/pesquisa.mjs"
+PASSOS="$PASSOS && node scripts/imagens.mjs && node scripts/audio.mjs && npx astro build && node scripts/pesquisa.mjs"
 
 docker run --rm --network host --env-file "$ENV_FILE" \
   -v "$SITE":/app -v "$PERSISTENTE":/persistente -w /app node:22-alpine sh -c "$PASSOS"
@@ -37,9 +37,11 @@ rm -f "$SITE/dist/pesquisa-documentos.json"
 
 # Páginas do site (sem tocar na proteção do site de teste) e imagens à parte
 rsync -a --delete --exclude '.htaccess' --exclude '.htpasswd' --exclude '.well-known' --exclude '.user.ini' \
-  --exclude 'robots.txt' --exclude 'php.ini' --exclude 'cgi-bin/' --exclude 'imagens/' \
+  --exclude 'robots.txt' --exclude 'php.ini' --exclude 'cgi-bin/' --exclude 'imagens/' --exclude 'audio/' \
   "$SITE/dist/" "$DESTINO/"
 rsync -a "$PERSISTENTE/imagens/" "$DESTINO/imagens/"
+# Áudios: --delete para retirar do site os que perderam os direitos ou deixaram de estar no Directus
+rsync -a --delete "$PERSISTENTE/audio/" "$DESTINO/audio/"
 chown -R giramo6:giramo6 "$DESTINO"
 
 echo "$(date '+%F %T') site publicado em $DESTINO ($(git rev-parse --short HEAD))" | tee -a "$REGISTO"

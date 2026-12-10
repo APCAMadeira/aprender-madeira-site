@@ -11,6 +11,8 @@ export interface Imagem { id: string; largura?: number; altura?: number; legenda
 export interface Subtema { slug: string; nome: string; tema: string }
 export interface Tema { slug: string; nome: string; total: number; subtemas: { slug: string; nome: string }[] }
 export interface Fonte { referencia: string; url?: string }
+// Ficheiro de áudio de uma entrada (coleção «multimedia» do Directus), copiado para /audio/ por scripts/audio.mjs.
+export interface Audio { id: number; url: string; titulo: string; duracao?: number; creditos?: string; dataGravacao?: string }
 export interface Ligacao { slug: string; titulo: string; tipo: string }
 export interface Traducao {
   lingua: 'en' | 'es';
@@ -41,6 +43,7 @@ export interface Entrada {
   traducoes: Traducao[];
   doi?: string;
   etiquetas?: Etiqueta[];
+  audios?: Audio[];
   /** Séculos da entrada (ex.: [19, 20]), para o filtro da pesquisa; vazio quando não tem período. */
   seculos?: number[];
 }
@@ -160,6 +163,9 @@ async function doDirectus(): Promise<Acervo> {
   const tipos: Record<string, number> = {};
   for (const e of entradas) tipos[e.tipo] = (tipos[e.tipo] ?? 0) + 1;
   const autores = new Set(entradas.flatMap((e) => e.autores.map((a) => a.slug || a.nome)));
+
+  const audios = await audiosDasEntradas();
+  for (const en of entradas) en.audios = audios.get(en.slug) ?? [];
 
   const termos = await palavrasChave(brutas, entradas);
 
@@ -289,4 +295,43 @@ export function imagensDoTexto(html: string): string {
   return html
     .replace(/https?:\/\/cms\.aprenderamadeira\.net\/assets\/([0-9a-f-]{36})[^"'\s]*/g, `/imagens/$1-${LARGURAS.grande}.webp`)
     .replace(/\s(srcset|sizes)="[^"]*"/g, '');
+}
+
+// Extensão do ficheiro de áudio no site (igual à usada por scripts/audio.mjs).
+export function extensaoAudio(nome?: string | null, tipo?: string | null): string {
+  const e = (nome ?? '').toLowerCase().match(/\.(mp3|m4a|aac|ogg|oga|opus|wav|flac)$/)?.[1];
+  if (e) return e;
+  const t = tipo ?? '';
+  if (/mpeg/.test(t)) return 'mp3';
+  if (/mp4|aac/.test(t)) return 'm4a';
+  if (/ogg|opus/.test(t)) return 'ogg';
+  if (/wav/.test(t)) return 'wav';
+  return 'mp3';
+}
+
+// Áudios das entradas publicadas. O utilizador do site só vê os ficheiros com direitos confirmados:
+// sem isso o ficheiro vem vazio e o áudio fica de fora. Se o Directus falhar, o site continua sem áudio.
+async function audiosDasEntradas(): Promise<Map<string, Audio[]>> {
+  const mapa = new Map<string, Audio[]>();
+  try {
+    const p = new URLSearchParams({
+      limit: '-1', sort: 'ordem,id', 'filter[tipo][_eq]': 'audio',
+      fields: 'id,titulo,duracao_segundos,creditos,data_gravacao,entrada.slug,ficheiro.id,ficheiro.filename_download,ficheiro.type',
+    });
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const lista = await api<any[]>(`/items/multimedia?${p}`);
+    for (const m of lista) {
+      if (!m.entrada?.slug || !m.ficheiro?.id) continue;
+      const audio: Audio = {
+        id: m.id, url: `/audio/${m.ficheiro.id}.${extensaoAudio(m.ficheiro.filename_download, m.ficheiro.type)}`,
+        titulo: m.titulo ?? '', duracao: m.duracao_segundos ?? undefined,
+        creditos: m.creditos ?? undefined, dataGravacao: m.data_gravacao ?? undefined,
+      };
+      if (!mapa.has(m.entrada.slug)) mapa.set(m.entrada.slug, []);
+      mapa.get(m.entrada.slug)!.push(audio);
+    }
+  } catch (erro) {
+    console.warn('Áudio: não foi possível ler a multimédia do Directus', (erro as Error).message);
+  }
+  return mapa;
 }

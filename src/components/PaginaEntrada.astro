@@ -3,7 +3,7 @@ import Base from '../layouts/Base.astro';
 import type { Entrada, Lingua } from '../lib/dados';
 import { LARGURAS, carregarAcervo, imagensDoTexto, urlImagem } from '../lib/dados';
 import {
-  ajustarLigacoes, carregarCitacoes, conteudo, excerto, minutosLeitura, nomeCitacao,
+  ajustarLigacoes, carregarCitacoes, conteudo, duracaoTexto, excerto, minutosLeitura, nomeCitacao,
   separarReferencias, temTraducao, urlEntrada, urlTermo,
 } from '../lib/entradas';
 import { LINGUAS, PREFIXO, formatarData, nomeTema, textos } from '../lib/textos';
@@ -15,6 +15,7 @@ const t = textos(lingua);
 const p = PREFIXO[lingua];
 const acervo = await carregarAcervo();
 const citacoes = (await carregarCitacoes()).porEntrada[e.slug] ?? [];
+const audios = e.audios ?? [];
 
 const c = conteudo(e, lingua);
 const titulo = tituloApresentacao(c.titulo, e.tipo, Boolean(c.traducao));
@@ -85,6 +86,7 @@ const linguaWikipedia = (l?: string) => t.linguas[l ?? 'pt'] ?? l ?? '';
     <nav class="indice-entrada" aria-label={t.nestaEntrada}>
       <span class="rotulo">{t.nestaEntrada}</span>
       <a href="#texto">{t.texto}</a>
+      {audios.length > 0 && <a href="#audio">{t.audio}</a>}
       {e.relacionadas.length > 0 && <a href="#ver-tambem">{t.verTambem}</a>}
       {citacoes.length > 0 && <a href="#citado-em">{t.citadoEm}</a>}
       {referencias.length > 0 && <a href="#bibliografia">{t.bibliografia} ({referencias.length})</a>}
@@ -101,6 +103,22 @@ const linguaWikipedia = (l?: string) => t.linguas[l ?? 'pt'] ?? l ?? '';
       )}
       {c.resumo && <p class="resumo-entrada">{c.resumo}</p>}
       <div class="corpo" set:html={corpo} />
+
+      {audios.length > 0 && (
+        <section id="audio" class="audios" aria-labelledby="audio-t">
+          <h2 id="audio-t">{t.audio}</h2>
+          {audios.map((a) => (
+            <figure class="audio">
+              <figcaption>
+                {a.titulo && <strong>{a.titulo}</strong>}
+                <span>{[a.duracao ? duracaoTexto(a.duracao) : '', a.dataGravacao ?? '', a.creditos ?? ''].filter(Boolean).join(' · ')}</span>
+              </figcaption>
+              <audio controls preload="metadata" src={a.url} data-audio={a.id}></audio>
+              <button type="button" class="botao-contorno" data-acao="momento" data-audio={a.id} data-copiado={t.ligacaoCopiada}>{t.copiarMomento}</button>
+            </figure>
+          ))}
+        </section>
+      )}
 
       {e.relacionadas.length > 0 && (
         <section id="ver-tambem" aria-labelledby="ver-tambem-t">
@@ -238,11 +256,32 @@ const linguaWikipedia = (l?: string) => t.linguas[l ?? 'pt'] ?? l ?? '';
     }
   }
 
+  // Ligação para um momento de um áudio: #audio-<id>-<segundos> leva ao leitor e põe-no nesse segundo.
+  const momento = location.hash.match(/^#audio-(\d+)-(\d+)$/);
+  if (momento) {
+    const leitor = document.querySelector<HTMLAudioElement>(`audio[data-audio="${momento[1]}"]`);
+    if (leitor) {
+      leitor.closest('figure')?.scrollIntoView({ block: 'center' });
+      const ir = () => { leitor.currentTime = Number(momento[2]); };
+      if (leitor.readyState >= 1) ir(); else leitor.addEventListener('loadedmetadata', ir, { once: true });
+    }
+  }
+
   document.addEventListener('click', async (ev) => {
     const alvo = (ev.target as HTMLElement).closest<HTMLElement>('[data-acao]');
     if (!alvo) return;
     const acao = alvo.dataset.acao;
     if (acao === 'imprimir') window.print();
+    if (acao === 'momento') {
+      // Ligação que abre esta entrada com o áudio no segundo em que está agora (#audio-<id>-<segundos>).
+      const leitor = document.querySelector<HTMLAudioElement>(`audio[data-audio="${alvo.dataset.audio}"]`);
+      const segundos = Math.floor(leitor?.currentTime ?? 0);
+      const u = new URL(location.href);
+      u.hash = `audio-${alvo.dataset.audio}-${segundos}`;
+      await navigator.clipboard?.writeText(u.href);
+      const mm = `${Math.floor(segundos / 60)}:${String(segundos % 60).padStart(2, '0')}`;
+      alvo.textContent = `${alvo.dataset.copiado ?? ''} (${mm})`;
+    }
     if (acao === 'referencias') {
       alvo.closest('section')?.querySelector('.referencias')?.classList.add('todas');
       alvo.remove();

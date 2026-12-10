@@ -126,3 +126,10 @@ async function citacoesConfirmadas(): Promise<{ slug: string; citacao: Citacao }
     return [];
   }
 }
+
+// Duração em segundos para texto (ex.: 95 → «1:35»; 3725 → «1:02:05»).
+export function duracaoTexto(segundos: number): string {
+  const s = Math.max(0, Math.round(segundos));
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = String(s % 60).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${r}` : `${m}:${r}`;
+}
