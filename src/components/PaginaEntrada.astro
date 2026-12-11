@@ -16,6 +16,8 @@ const p = PREFIXO[lingua];
 const acervo = await carregarAcervo();
 const citacoes = (await carregarCitacoes()).porEntrada[e.slug] ?? [];
 const audios = e.audios ?? [];
+const videos = e.videos ?? [];
+const nomePlataforma = { youtube: 'YouTube', vimeo: 'Vimeo' } as const;
 
 const c = conteudo(e, lingua);
 const titulo = tituloApresentacao(c.titulo, e.tipo, Boolean(c.traducao));
@@ -87,6 +89,7 @@ const linguaWikipedia = (l?: string) => t.linguas[l ?? 'pt'] ?? l ?? '';
       <span class="rotulo">{t.nestaEntrada}</span>
       <a href="#texto">{t.texto}</a>
       {audios.length > 0 && <a href="#audio">{t.audio}</a>}
+      {videos.length > 0 && <a href="#video">{t.video}</a>}
       {e.relacionadas.length > 0 && <a href="#ver-tambem">{t.verTambem}</a>}
       {citacoes.length > 0 && <a href="#citado-em">{t.citadoEm}</a>}
       {referencias.length > 0 && <a href="#bibliografia">{t.bibliografia} ({referencias.length})</a>}
@@ -115,6 +118,32 @@ const linguaWikipedia = (l?: string) => t.linguas[l ?? 'pt'] ?? l ?? '';
               </figcaption>
               <audio controls controlslist="nodownload" preload="metadata" src={a.url} data-audio={a.id}></audio>
               <button type="button" class="botao-contorno" data-acao="momento" data-audio={a.id} data-copiado={t.ligacaoCopiada}>{t.copiarMomento}</button>
+            </figure>
+          ))}
+        </section>
+      )}
+
+      {videos.length > 0 && (
+        <section id="video" class="videos" aria-labelledby="video-t">
+          <h2 id="video-t">{t.video}</h2>
+          {videos.map((v) => (
+            <figure class="video" id={`video-${v.id}`} data-video={v.id} data-plataforma={v.plataforma} data-codigo={v.codigo}
+              data-hash={v.hash ?? ''} data-inicio={v.inicio ?? 0} data-lingua={lingua} data-titulo={v.titulo}>
+              <div class="video-quadro">
+                <button type="button" class="video-ver" data-acao="ver-video" data-texto-a-partir={t.verAPartir('§')}>
+                  <span class="video-icone" aria-hidden="true">▶</span>
+                  <span class="video-rotulo">{v.inicio ? t.verAPartir(duracaoTexto(v.inicio)) : t.verVideo}</span>
+                </button>
+                <p class="video-aviso">{t.avisoVideo(nomePlataforma[v.plataforma])}</p>
+              </div>
+              <figcaption>
+                {v.titulo && <strong>{v.titulo}</strong>}
+                <span>{[v.duracao ? duracaoTexto(v.duracao) : '', v.dataGravacao ?? '', v.creditos ?? ''].filter(Boolean).join(' · ')}</span>
+              </figcaption>
+              <div class="video-acoes">
+                <button type="button" class="botao-contorno" data-acao="momento-video" data-video={v.id} data-copiado={t.ligacaoCopiada}>{t.copiarMomento}</button>
+                <a href={v.endereco} rel="noopener" target="_blank">{t.abrirEm(nomePlataforma[v.plataforma])}</a>
+              </div>
             </figure>
           ))}
         </section>
@@ -267,6 +296,76 @@ const linguaWikipedia = (l?: string) => t.linguas[l ?? 'pt'] ?? l ?? '';
     }
   }
 
+  // Vídeos do YouTube e do Vimeo: o leitor só é carregado quando o visitante carrega em «Ver», em modo de
+  // privacidade reforçada (youtube-nocookie.com; Vimeo com dnt=1). O segundo em que o vídeo vai chega por
+  // mensagens do próprio leitor, sem carregar programas do YouTube ou do Vimeo na página.
+  const temposVideo = new Map<string, number>();
+  const mmss = (s: number) => {
+    const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), ss = String(Math.floor(s % 60)).padStart(2, '0');
+    return h ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
+  };
+  const ORIGEM_YT = 'https://www.youtube-nocookie.com';
+  const ORIGEM_VIMEO = 'https://player.vimeo.com';
+  function carregarVideo(fig: HTMLElement) {
+    const quadro = fig.querySelector<HTMLElement>('.video-quadro');
+    if (!quadro || quadro.querySelector('iframe')) return;
+    const d = fig.dataset;
+    const inicio = Math.max(0, Math.floor(Number(d.inicio) || 0));
+    let src: string;
+    if (d.plataforma === 'youtube') {
+      const q = new URLSearchParams({ autoplay: '1', rel: '0', enablejsapi: '1', origin: location.origin, hl: d.lingua ?? 'pt' });
+      if (inicio) q.set('start', String(inicio));
+      src = `${ORIGEM_YT}/embed/${encodeURIComponent(d.codigo ?? '')}?${q}`;
+    } else {
+      const q = new URLSearchParams({ autoplay: '1', dnt: '1' });
+      if (d.hash) q.set('h', d.hash);
+      src = `${ORIGEM_VIMEO}/video/${encodeURIComponent(d.codigo ?? '')}?${q}${inicio ? `#t=${inicio}s` : ''}`;
+    }
+    const f = document.createElement('iframe');
+    f.src = src;
+    f.title = d.titulo || 'Vídeo';
+    f.dataset.video = d.video;
+    f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+    f.allowFullscreen = true;
+    f.referrerPolicy = 'strict-origin-when-cross-origin';
+    f.addEventListener('load', () => {
+      // Pede ao leitor que envie o tempo em que vai, para o botão «Copiar ligação para este momento».
+      const pedir = () => {
+        if (d.plataforma === 'youtube') f.contentWindow?.postMessage(JSON.stringify({ event: 'listening', id: d.video, channel: 'widget' }), ORIGEM_YT);
+        else f.contentWindow?.postMessage(JSON.stringify({ method: 'addEventListener', value: 'timeupdate' }), ORIGEM_VIMEO);
+      };
+      pedir();
+      setTimeout(pedir, 1500);
+    });
+    quadro.replaceChildren(f);
+    if (inicio) temposVideo.set(d.video ?? '', inicio);
+  }
+  window.addEventListener('message', (ev) => {
+    if (ev.origin !== ORIGEM_YT && ev.origin !== ORIGEM_VIMEO) return;
+    let dados: any;
+    try { dados = typeof ev.data === 'string' ? JSON.parse(ev.data) : ev.data; } catch { return; }
+    const quadro = [...document.querySelectorAll<HTMLIFrameElement>('iframe[data-video]')].find((f) => f.contentWindow === ev.source);
+    if (!quadro || !dados) return;
+    const id = quadro.dataset.video ?? '';
+    const t = dados.event === 'infoDelivery' ? dados.info?.currentTime : dados.event === 'timeupdate' ? dados.data?.seconds : undefined;
+    if (typeof t === 'number') temposVideo.set(id, t);
+    if (ev.origin === ORIGEM_VIMEO && dados.event === 'ready') {
+      quadro.contentWindow?.postMessage(JSON.stringify({ method: 'addEventListener', value: 'timeupdate' }), ORIGEM_VIMEO);
+    }
+  });
+  // Ligação para um momento de um vídeo: #video-<id>-<segundos> leva ao vídeo, pronto a ver a partir desse segundo.
+  const momentoVideo = location.hash.match(/^#video-(\d+)-(\d+)$/);
+  if (momentoVideo) {
+    const fig = document.querySelector<HTMLElement>(`figure[data-video="${momentoVideo[1]}"]`);
+    if (fig) {
+      fig.dataset.inicio = momentoVideo[2];
+      const rotulo = fig.querySelector<HTMLElement>('.video-rotulo');
+      const modelo = fig.querySelector<HTMLElement>('.video-ver')?.dataset.textoAPartir;
+      if (rotulo && modelo && Number(momentoVideo[2]) > 0) rotulo.textContent = modelo.replace('§', mmss(Number(momentoVideo[2])));
+      fig.scrollIntoView({ block: 'center' });
+    }
+  }
+
   document.addEventListener('click', async (ev) => {
     const alvo = (ev.target as HTMLElement).closest<HTMLElement>('[data-acao]');
     if (!alvo) return;
@@ -281,6 +380,20 @@ const linguaWikipedia = (l?: string) => t.linguas[l ?? 'pt'] ?? l ?? '';
       await navigator.clipboard?.writeText(u.href);
       const mm = `${Math.floor(segundos / 60)}:${String(segundos % 60).padStart(2, '0')}`;
       alvo.textContent = `${alvo.dataset.copiado ?? ''} (${mm})`;
+    }
+    if (acao === 'ver-video') {
+      const fig = alvo.closest<HTMLElement>('figure[data-video]');
+      if (fig) carregarVideo(fig);
+    }
+    if (acao === 'momento-video') {
+      // Ligação que abre esta entrada com o vídeo pronto no segundo em que está agora (#video-<id>-<segundos>).
+      const id = alvo.dataset.video ?? '';
+      const fig = document.querySelector<HTMLElement>(`figure[data-video="${id}"]`);
+      const segundos = Math.floor(temposVideo.get(id) ?? Number(fig?.dataset.inicio ?? 0));
+      const u = new URL(location.href);
+      u.hash = `video-${id}-${segundos}`;
+      try { await navigator.clipboard?.writeText(u.href); } catch { history.replaceState(null, '', u.hash); }
+      alvo.textContent = `${alvo.dataset.copiado ?? ''} (${mmss(segundos)})`;
     }
     if (acao === 'referencias') {
       alvo.closest('section')?.querySelector('.referencias')?.classList.add('todas');

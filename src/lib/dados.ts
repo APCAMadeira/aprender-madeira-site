@@ -13,6 +13,12 @@ export interface Tema { slug: string; nome: string; total: number; subtemas: { s
 export interface Fonte { referencia: string; url?: string }
 // Ficheiro de áudio de uma entrada (coleção «multimedia» do Directus), copiado para /audio/ por scripts/audio.mjs.
 export interface Audio { id: number; url: string; titulo: string; duracao?: number; creditos?: string; dataGravacao?: string }
+// Vídeo de uma entrada (coleção «multimedia», tipo vídeo), num canal da APCA no YouTube ou no Vimeo.
+// O site incorpora-o em modo de privacidade reforçada e só carrega o leitor quando o visitante carrega em «Ver».
+export interface Video {
+  id: number; plataforma: 'youtube' | 'vimeo'; codigo: string; hash?: string; inicio?: number;
+  endereco: string; titulo: string; duracao?: number; creditos?: string; dataGravacao?: string;
+}
 export interface Ligacao { slug: string; titulo: string; tipo: string }
 export interface Traducao {
   lingua: 'en' | 'es';
@@ -44,6 +50,7 @@ export interface Entrada {
   doi?: string;
   etiquetas?: Etiqueta[];
   audios?: Audio[];
+  videos?: Video[];
   /** Séculos da entrada (ex.: [19, 20]), para o filtro da pesquisa; vazio quando não tem período. */
   seculos?: number[];
 }
@@ -166,6 +173,8 @@ async function doDirectus(): Promise<Acervo> {
 
   const audios = await audiosDasEntradas();
   for (const en of entradas) en.audios = audios.get(en.slug) ?? [];
+  const videos = await videosDasEntradas();
+  for (const en of entradas) en.videos = videos.get(en.slug) ?? [];
 
   const termos = await palavrasChave(brutas, entradas);
 
@@ -332,6 +341,75 @@ async function audiosDasEntradas(): Promise<Map<string, Audio[]>> {
     }
   } catch (erro) {
     console.warn('Áudio: não foi possível ler a multimédia do Directus', (erro as Error).message);
+  }
+  return mapa;
+}
+
+// Segundos de uma marca de tempo do YouTube ou do Vimeo: «90», «90s», «1m30s» ou «1h2m3s».
+function segundosDe(valor?: string | null): number | undefined {
+  if (!valor) return undefined;
+  const v = valor.trim().toLowerCase();
+  if (/^\d+s?$/.test(v)) return Number(v.replace('s', '')) || undefined;
+  const m = v.match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/);
+  if (!m || !(m[1] || m[2] || m[3])) return undefined;
+  return (Number(m[1] ?? 0) * 3600 + Number(m[2] ?? 0) * 60 + Number(m[3] ?? 0)) || undefined;
+}
+
+// Lê um endereço do YouTube ou do Vimeo (página, ligação curta ou endereço de incorporação).
+// Devolve a plataforma, o código do vídeo, o código privado do Vimeo (vídeos não listados) e o segundo inicial.
+// Outros sites, ou endereços que não se percebem, devolvem null e o vídeo fica fora do site.
+export function lerEnderecoVideo(endereco?: string | null):
+  { plataforma: 'youtube' | 'vimeo'; codigo: string; hash?: string; inicio?: number } | null {
+  let u: URL;
+  try { u = new URL((endereco ?? '').trim()); } catch { return null; }
+  const anfitriao = u.hostname.toLowerCase().replace(/^(www|m)\./, '');
+  const partes = u.pathname.split('/').filter(Boolean);
+  const hashT = new URLSearchParams(u.hash.replace(/^#/, '')).get('t');
+  if (['youtube.com', 'youtube-nocookie.com', 'youtu.be', 'music.youtube.com'].includes(anfitriao)) {
+    let codigo: string | undefined;
+    if (anfitriao === 'youtu.be') codigo = partes[0];
+    else if (partes[0] === 'watch') codigo = u.searchParams.get('v') ?? undefined;
+    else if (['embed', 'shorts', 'live', 'v'].includes(partes[0])) codigo = partes[1];
+    if (!codigo || !/^[A-Za-z0-9_-]{11}$/.test(codigo)) return null;
+    return { plataforma: 'youtube', codigo, inicio: segundosDe(u.searchParams.get('t') ?? u.searchParams.get('start') ?? hashT) };
+  }
+  if (anfitriao === 'vimeo.com' || anfitriao === 'player.vimeo.com') {
+    const i = partes.findIndex((x) => /^\d{6,}$/.test(x));
+    if (i < 0) return null;
+    const seguinte = partes[i + 1];
+    const hash = u.searchParams.get('h') ?? (seguinte && /^[0-9a-f]{6,}$/i.test(seguinte) ? seguinte : undefined);
+    return { plataforma: 'vimeo', codigo: partes[i], hash, inicio: segundosDe(hashT) };
+  }
+  return null;
+}
+
+// Vídeos das entradas publicadas. O utilizador do site só vê os itens de multimédia com direitos confirmados,
+// de entradas publicadas. Só entram vídeos do YouTube e do Vimeo; se o Directus falhar, o site continua sem vídeo.
+async function videosDasEntradas(): Promise<Map<string, Video[]>> {
+  const mapa = new Map<string, Video[]>();
+  try {
+    const p = new URLSearchParams({
+      limit: '-1', sort: 'ordem,id', 'filter[tipo][_eq]': 'video',
+      fields: 'id,titulo,url,duracao_segundos,creditos,data_gravacao,entrada.slug',
+    });
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const lista = await api<any[]>(`/items/multimedia?${p}`);
+    for (const m of lista) {
+      if (!m.entrada?.slug) continue;
+      const lido = lerEnderecoVideo(m.url);
+      if (!lido) {
+        console.warn(`Vídeo ${m.id}: endereço que não é do YouTube nem do Vimeo, fica fora do site (${m.url ?? 'vazio'})`);
+        continue;
+      }
+      const video: Video = {
+        id: m.id, ...lido, endereco: m.url, titulo: m.titulo ?? '', duracao: m.duracao_segundos ?? undefined,
+        creditos: m.creditos ?? undefined, dataGravacao: m.data_gravacao ?? undefined,
+      };
+      if (!mapa.has(m.entrada.slug)) mapa.set(m.entrada.slug, []);
+      mapa.get(m.entrada.slug)!.push(video);
+    }
+  } catch (erro) {
+    console.warn('Vídeo: não foi possível ler a multimédia do Directus', (erro as Error).message);
   }
   return mapa;
 }
