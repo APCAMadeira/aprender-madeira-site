@@ -27,7 +27,8 @@ if [ "${1:-}" = "--semanal" ]; then
   PASSOS="$PASSOS && node scripts/citacoes.mjs"
 fi
 # pesquisa.mjs envia o texto das entradas ao Meilisearch e apaga de dist/ o ficheiro com os documentos
-PASSOS="$PASSOS && node scripts/imagens.mjs && node scripts/audio.mjs && npx astro build && node scripts/pesquisa.mjs"
+# sitemap.mjs escreve dist/sitemap.xml com o endereço de SITE_URL
+PASSOS="$PASSOS && node scripts/imagens.mjs && node scripts/audio.mjs && npx astro build && node scripts/sitemap.mjs && node scripts/pesquisa.mjs"
 
 docker run --rm --network host --env-file "$ENV_FILE" \
   -v "$SITE":/app -v "$PERSISTENTE":/persistente -w /app node:22-alpine sh -c "$PASSOS"
