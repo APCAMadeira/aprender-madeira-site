@@ -3,10 +3,10 @@ import Base from '../layouts/Base.astro';
 import type { Entrada, Lingua } from '../lib/dados';
 import { LARGURAS, carregarAcervo, imagensDoTexto, urlImagem } from '../lib/dados';
 import {
-  ajustarLigacoes, carregarCitacoes, conteudo, duracaoTexto, excerto, minutosLeitura, nomeCitacao,
+  ajustarLigacoes, carregarCitacoes, citacaoEntrada, conteudo, duracaoTexto, excerto, minutosLeitura,
   separarReferencias, temTraducao, urlEntrada, urlTermo,
 } from '../lib/entradas';
-import { LINGUAS, PREFIXO, formatarData, nomeTema, textos } from '../lib/textos';
+import { LINGUAS, PREFIXO, formatarData, nomeSubtema, nomeTema, textos } from '../lib/textos';
 import { tituloApresentacao } from '../lib/titulos';
 
 interface Props { entrada: Entrada; lingua: Lingua }
@@ -41,12 +41,8 @@ const VISIVEIS = 5;
 
 const site = (Astro.site ?? new URL('https://aprenderamadeira.net')).href.replace(/\/$/, '');
 const enderecoPermanente = `aprenderamadeira.net/article/${e.slug}`;
-const autoresCitacao = e.autores.map(nomeCitacao).join(` ${t.citarE} `);
-// Com DOI (a partir de 2027), a citação usa o DOI; as traduções automáticas citam o DOI do original.
-// Sem DOI, cada língua cita o endereço da sua própria página. Sem autor, a citação começa no título.
 const doi = e.doi ? `https://doi.org/${e.doi}` : '';
-const enderecoCitacao = lingua === 'pt' ? enderecoPermanente : `aprenderamadeira.net${urlEntrada(e, lingua)}`;
-const citacao = `${autoresCitacao ? `${autoresCitacao}, ` : ''}“${c.titulo}”, Aprender Madeira, APCA${data ? `, ${t.citarAtualizado} ${data}` : ''}. ${doi || `${t.citarDisponivel}: https://${enderecoCitacao}`}`;
+const citacao = citacaoEntrada(e, lingua);
 const iniciais = (nome: string) => {
   const w = nome.split(/\s+/).filter(Boolean);
   return ((w[0]?.[0] ?? '') + (w.length > 1 ? w[w.length - 1][0] : '')).toLocaleUpperCase('pt-PT');
@@ -203,7 +199,7 @@ const linguaWikipedia = (l?: string) => t.linguas[l ?? 'pt'] ?? l ?? '';
       <dl class="ficha">
         {e.autores.length > 0 && <div><dt>{e.autores.length > 1 ? t.autores : t.autor}</dt><dd>{e.autores.map((a) => a.nome).join(', ')}</dd></div>}
         {subtemas.length > 0 && (
-          <div><dt>{t.subtemas}</dt><dd class="chips">{subtemas.map((s) => <a href={`${p}/temas/${s.tema}/#${s.slug}`}>{s.nome}</a>)}</dd></div>
+          <div><dt>{t.subtemas}</dt><dd class="chips">{subtemas.map((s) => <a href={`${p}/temas/${s.tema}/#${s.slug}`}>{nomeSubtema(s.nome, lingua)}</a>)}</dd></div>
         )}
         {(e.etiquetas ?? []).length > 0 && (
           <div><dt>{t.palavrasChave}</dt><dd class="chips">{(e.etiquetas ?? []).map((k) => <a href={urlTermo(k.slug, lingua)}>{k.nomes[lingua]}</a>)}</dd></div>

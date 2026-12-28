@@ -2,7 +2,7 @@
 import { readFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import type { Autor, Entrada, Lingua } from './dados';
-import { PREFIXO } from './textos';
+import { PREFIXO, formatarData, textos } from './textos';
 
 // Endereço de uma entrada: o português mantém o endereço antigo /article/<slug>.
 export function urlEntrada(e: Pick<Entrada, 'slug' | 'traducoes'>, l: Lingua): string {
@@ -60,6 +60,18 @@ export function nomeCitacao(a: Autor): string {
   if (partes.length < 2) return a.nome.toLocaleUpperCase('pt-PT');
   const apelido = partes.pop() as string;
   return `${apelido.toLocaleUpperCase('pt-PT')}, ${partes.join(' ')}`;
+}
+
+// Citação de uma entrada, igual na página da entrada e na página «Como citar».
+// Com DOI (a partir de 2027), a citação usa o DOI; as traduções automáticas citam o DOI do original.
+// Sem DOI, cada língua cita o endereço da sua própria página. Sem autor, a citação começa no título.
+export function citacaoEntrada(e: Entrada, l: Lingua): string {
+  const t = textos(l);
+  const autores = e.autores.map(nomeCitacao).join(` ${t.citarE} `);
+  const data = formatarData(e.dataAtualizacao || e.dataPublicacao, l);
+  const doi = e.doi ? `https://doi.org/${e.doi}` : '';
+  const endereco = l === 'pt' ? `aprenderamadeira.net/article/${e.slug}` : `aprenderamadeira.net${urlEntrada(e, l)}`;
+  return `${autores ? `${autores}, ` : ''}“${conteudo(e, l).titulo}”, Aprender Madeira, APCA${data ? `, ${t.citarAtualizado} ${data}` : ''}. ${doi || `${t.citarDisponivel}: https://${endereco}`}`;
 }
 
 // As referências antigas vêm num só bloco, separadas por ponto e vírgula antes de cada apelido.

@@ -1,0 +1,10 @@
+---
+import ListaEntradas from '../../components/ListaEntradas.astro';
+import { carregarAcervo } from '../../lib/dados';
+import { gruposAZ, nasTresLinguas } from '../../lib/listas';
+import { textos } from '../../lib/textos';
+
+const t = textos('es');
+const acervo = await carregarAcervo();
+---
+<ListaEntradas lingua="es" titulo={t.todasAZ} grupos={gruposAZ(acervo, 'es')} indice caminho="/a-z/" alternativas={nasTresLinguas('/a-z/')} />

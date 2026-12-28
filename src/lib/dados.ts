@@ -194,6 +194,17 @@ async function doDirectus(): Promise<Acervo> {
   };
 }
 
+// Entradas da coleção «Madeira Cultural» (campo «colecao» do Directus). Sem ligação ou permissão, lista vazia.
+export async function slugsMadeiraCultural(): Promise<Set<string>> {
+  if (!DIRECTUS_URL || !DIRECTUS_TOKEN) return new Set();
+  try {
+    const lista = await api<{ slug: string }[]>('/items/entradas?limit=-1&filter[estado][_eq]=publicado&filter[colecao][_eq]=madeira_cultural&fields=slug');
+    return new Set(lista.map((e) => e.slug));
+  } catch {
+    return new Set();
+  }
+}
+
 // Palavras-chave aprovadas e respetivas ligações. As ligações aprovadas dão as etiquetas da entrada e a lista
 // "sobre" de cada termo; as ligações em proposta aparecem só na página do termo, em "também referido em"
 // (decisão de 05/12/2026). Sem permissão de leitura no Directus, o site continua sem palavras-chave.

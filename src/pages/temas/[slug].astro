@@ -1,19 +1,14 @@
 ---
 import ListaEntradas from '../../components/ListaEntradas.astro';
 import { carregarAcervo } from '../../lib/dados';
+import { gruposTema, nasTresLinguas } from '../../lib/listas';
+import { nomeTema } from '../../lib/textos';
 
 export async function getStaticPaths() {
   const acervo = await carregarAcervo();
-  return acervo.temas.map((tema) => ({
-    params: { slug: tema.slug },
-    props: {
-      tema,
-      grupos: tema.subtemas
-        .map((s) => ({ id: s.slug, titulo: s.nome, entradas: acervo.entradas.filter((e) => e.categorias.some((c) => c.slug === s.slug)) }))
-        .filter((g) => g.entradas.length > 0),
-    },
-  }));
+  return acervo.temas.map((tema) => ({ params: { slug: tema.slug }, props: { tema, grupos: gruposTema(acervo, tema, 'pt') } }));
 }
 const { tema, grupos } = Astro.props;
+const caminho = `/temas/${tema.slug}/`;
 ---
-<ListaEntradas titulo={tema.nome} grupos={grupos} caminho={`/temas/${tema.slug}/`} />
+<ListaEntradas lingua="pt" titulo={nomeTema(tema.nome, 'pt')} grupos={grupos} caminho={caminho} alternativas={nasTresLinguas(caminho)} />

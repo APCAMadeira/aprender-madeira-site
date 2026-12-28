@@ -7,6 +7,10 @@ export const PREFIXO: Record<Lingua, string> = { pt: '', en: '/en', es: '/es' };
 
 const T = {
   pt: {
+    temasDescricao: 'Os grandes temas e subtemas do Aprender Madeira.',
+    pessoasTexto: 'Biografias de pessoas ligadas à história e à cultura da Madeira.',
+    lugaresTexto: 'Lugares, edifícios e rotas da Madeira e do Porto Santo.',
+    edificios: 'Edifícios', rotas: 'Rotas', outrosSinais: 'Outros', nestaPagina: 'Nesta página', letras: 'Letras',
     saltar: 'Saltar para o conteúdo',
     inicio: 'Início',
     temas: 'Temas', pessoas: 'Pessoas', lugares: 'Lugares', az: 'A–Z', colecoes: 'Coleções', equipa: 'Equipa', sobre: 'Sobre',
@@ -76,6 +80,10 @@ const T = {
     linguas: { pt: 'português', en: 'inglês', es: 'espanhol' } as Record<string, string>,
   },
   en: {
+    temasDescricao: 'The main topics and subtopics of Aprender Madeira.',
+    pessoasTexto: 'Biographies of people linked to the history and culture of Madeira.',
+    lugaresTexto: 'Places, buildings and routes in Madeira and Porto Santo.',
+    edificios: 'Buildings', rotas: 'Routes', outrosSinais: 'Other', nestaPagina: 'On this page', letras: 'Letters',
     saltar: 'Skip to content',
     inicio: 'Home',
     temas: 'Topics', pessoas: 'People', lugares: 'Places', az: 'A–Z', colecoes: 'Collections', equipa: 'Team', sobre: 'About',
@@ -145,6 +153,10 @@ const T = {
     linguas: { pt: 'Portuguese', en: 'English', es: 'Spanish' } as Record<string, string>,
   },
   es: {
+    temasDescricao: 'Los grandes temas y subtemas de Aprender Madeira.',
+    pessoasTexto: 'Biografías de personas vinculadas a la historia y la cultura de Madeira.',
+    lugaresTexto: 'Lugares, edificios y rutas de Madeira y Porto Santo.',
+    edificios: 'Edificios', rotas: 'Rutas', outrosSinais: 'Otros', nestaPagina: 'En esta página', letras: 'Letras',
     saltar: 'Saltar al contenido',
     inicio: 'Inicio',
     temas: 'Temas', pessoas: 'Personas', lugares: 'Lugares', az: 'A–Z', colecoes: 'Colecciones', equipa: 'Equipo', sobre: 'Acerca de',
@@ -230,6 +242,52 @@ const TEMAS: Record<string, { en: string; es: string }> = {
   'Património e Território': { en: 'Heritage and Territory', es: 'Patrimonio y Territorio' },
   'Natureza e Ciências': { en: 'Nature and Sciences', es: 'Naturaleza y Ciencias' },
 };
+// Nomes dos 39 subtemas noutras línguas (até haver traduções no Directus).
+const SUBTEMAS: Record<string, { en: string; es: string }> = {
+  'História Económica e Social': { en: 'Economic and Social History', es: 'Historia Económica y Social' },
+  'Geologia, Clima e Paisagem': { en: 'Geology, Climate and Landscape', es: 'Geología, Clima y Paisaje' },
+  'Religiões': { en: 'Religions', es: 'Religiones' },
+  'Madeira no Mundo': { en: 'Madeira in the World', es: 'Madeira en el Mundo' },
+  'Património': { en: 'Heritage', es: 'Patrimonio' },
+  'Literatura': { en: 'Literature', es: 'Literatura' },
+  'Descobrimento e Povoamento': { en: 'Discovery and Settlement', es: 'Descubrimiento y Poblamiento' },
+  'Arquitetura e Urbanismo': { en: 'Architecture and Urban Planning', es: 'Arquitectura y Urbanismo' },
+  'História Política e Institucional': { en: 'Political and Institutional History', es: 'Historia Política e Institucional' },
+  'Açúcar, Vinho e Bordado': { en: 'Sugar, Wine and Embroidery', es: 'Azúcar, Vino y Bordado' },
+  'Emigração e Diáspora': { en: 'Emigration and Diaspora', es: 'Emigración y Diáspora' },
+  'Cultura e Tradições Populares': { en: 'Popular Culture and Traditions', es: 'Cultura y Tradiciones Populares' },
+  'Música': { en: 'Music', es: 'Música' },
+  'Fauna e Flora Terrestres': { en: 'Land Fauna and Flora', es: 'Fauna y Flora Terrestres' },
+  'Antropologia e Cultura Material': { en: 'Anthropology and Material Culture', es: 'Antropología y Cultura Material' },
+  'História Militar': { en: 'Military History', es: 'Historia Militar' },
+  'Teatro e Artes do Espetáculo': { en: 'Theatre and Performing Arts', es: 'Teatro y Artes Escénicas' },
+  'Viajantes e Estrangeiros na Madeira': { en: 'Travellers and Foreigners in Madeira', es: 'Viajeros y Extranjeros en Madeira' },
+  'Fortificações e Defesa': { en: 'Fortifications and Defence', es: 'Fortificaciones y Defensa' },
+  'Economia e Finanças': { en: 'Economy and Finance', es: 'Economía y Finanzas' },
+  'Mar e Ciências do Mar': { en: 'The Sea and Marine Sciences', es: 'Mar y Ciencias del Mar' },
+  'Água, Energia e Obras Públicas': { en: 'Water, Energy and Public Works', es: 'Agua, Energía y Obras Públicas' },
+  'Ambiente e Ecologia': { en: 'Environment and Ecology', es: 'Medio Ambiente y Ecología' },
+  'Língua e Linguística': { en: 'Language and Linguistics', es: 'Lengua y Lingüística' },
+  'Artes Plásticas e Design': { en: 'Visual Arts and Design', es: 'Artes Plásticas y Diseño' },
+  'Turismo': { en: 'Tourism', es: 'Turismo' },
+  'Autonomia Regional': { en: 'Regional Autonomy', es: 'Autonomía Regional' },
+  'História da Arte': { en: 'Art History', es: 'Historia del Arte' },
+  'Transportes e Comunicações': { en: 'Transport and Communications', es: 'Transportes y Comunicaciones' },
+  'Educação e Ensino': { en: 'Education and Teaching', es: 'Educación y Enseñanza' },
+  'Matemática e Astronomia': { en: 'Mathematics and Astronomy', es: 'Matemáticas y Astronomía' },
+  'Direito e Política': { en: 'Law and Politics', es: 'Derecho y Política' },
+  'Saúde e Medicina': { en: 'Health and Medicine', es: 'Salud y Medicina' },
+  'União Europeia': { en: 'European Union', es: 'Unión Europea' },
+  'Cinema, Vídeo e Multimédia': { en: 'Cinema, Video and Multimedia', es: 'Cine, Vídeo y Multimedia' },
+  'Física, Química e Engenharia': { en: 'Physics, Chemistry and Engineering', es: 'Física, Química e Ingeniería' },
+  'Sociedade e Comunicação Social': { en: 'Society and Media', es: 'Sociedad y Medios de Comunicación' },
+  'Imprensa e Periódicos': { en: 'Press and Periodicals', es: 'Prensa y Publicaciones Periódicas' },
+  'Desporto': { en: 'Sport', es: 'Deporte' },
+};
+export function nomeSubtema(nome: string, l: Lingua): string {
+  return l === 'pt' ? nome : (SUBTEMAS[nome]?.[l] ?? nome);
+}
+
 export function nomeTema(nome: string, l: Lingua): string {
   return l === 'pt' ? nome : (TEMAS[nome]?.[l] ?? nome);
 }

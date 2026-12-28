@@ -1,0 +1,56 @@
+---
+// Página das coleções, nas três línguas. A lista da Madeira Cultural vem do Directus.
+import Base from '../layouts/Base.astro';
+import type { Lingua } from '../lib/dados';
+import { carregarAcervo, slugsMadeiraCultural } from '../lib/dados';
+import { conteudo, temTraducao, urlEntrada } from '../lib/entradas';
+import { COLECOES } from '../lib/colecoes';
+import { nasTresLinguas } from '../lib/listas';
+import { textos } from '../lib/textos';
+import { tituloApresentacao } from '../lib/titulos';
+
+interface Props { lingua: Lingua }
+const { lingua } = Astro.props;
+const t = textos(lingua);
+const c = COLECOES[lingua];
+const cultural = await slugsMadeiraCultural();
+const entradas = (await carregarAcervo()).entradas
+  .filter((e) => cultural.has(e.slug))
+  .map((e) => {
+    const l = temTraducao(e, lingua) ? lingua : 'pt';
+    const x = conteudo(e, l);
+    return { url: urlEntrada(e, l), titulo: tituloApresentacao(x.titulo, e.tipo, Boolean(x.traducao)) };
+  })
+  .sort((a, b) => a.titulo.localeCompare(b.titulo, lingua));
+---
+<Base lingua={lingua} titulo={t.colecoes} descricao={c.introducao} alternativas={nasTresLinguas('/colecoes/')}>
+  <div class="contentor seccao pagina-colecoes" style="padding-top: 40px">
+    <h1 class="titulo-pagina">{t.colecoes}</h1>
+    <p class="introducao">{c.introducao}</p>
+
+    <section id="madeira-cultural">
+      <h2>Madeira Cultural</h2>
+      <p>{c.madeiraCultural}</p>
+      {entradas.length > 0 && (
+        <ul class="lista-colecao">{entradas.map((e) => <li><a href={e.url}>{e.titulo}</a></li>)}</ul>
+      )}
+    </section>
+
+    {c.brevemente.map((s) => (
+      <section id={s.id}>
+        <h2>{s.nome} <span class="etiqueta">{c.brevementeRotulo}</span></h2>
+        {s.paragrafos.map((x) => <p>{x}</p>)}
+        {s.volumes && <ul>{s.volumes.map((v) => <li>{v}</li>)}</ul>}
+      </section>
+    ))}
+
+    <section id="em-preparacao">
+      <h2>{t.colecoesFuturas}</h2>
+      <div class="grelha" style="grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr))">
+        {t.colecoesPrep.map((x) => (
+          <div class="colecao prep"><span class="nome">{x.nome}</span><span class="texto">{x.texto}</span></div>
+        ))}
+      </div>
+    </section>
+  </div>
+</Base>

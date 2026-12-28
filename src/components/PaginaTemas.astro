@@ -1,0 +1,30 @@
+---
+// Página com os temas e subtemas, igual nas três línguas.
+import Base from '../layouts/Base.astro';
+import type { Lingua } from '../lib/dados';
+import { carregarAcervo } from '../lib/dados';
+import { nasTresLinguas } from '../lib/listas';
+import { PREFIXO, formatarNumero, nomeSubtema, nomeTema, textos } from '../lib/textos';
+
+interface Props { lingua: Lingua }
+const { lingua } = Astro.props;
+const t = textos(lingua);
+const p = PREFIXO[lingua];
+const acervo = await carregarAcervo();
+const conta = (sub: string) => acervo.entradas.filter((e) => e.categorias.some((c) => c.slug === sub)).length;
+---
+<Base lingua={lingua} titulo={t.temas} descricao={t.temasDescricao} alternativas={nasTresLinguas('/temas/')}>
+  <div class="contentor seccao" style="padding-top: 40px">
+    <h1 style="margin: 0 0 24px; font-size: clamp(36px, 5vw, 52px)">{t.temas}</h1>
+    <div class="grelha" style="grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 28px">
+      {acervo.temas.map((tema) => (
+        <section>
+          <h2 style="font-size: 26px; margin: 0 0 10px"><a href={`${p}/temas/${tema.slug}/`}>{nomeTema(tema.nome, lingua)}</a> <span style="color: var(--cinza); font-weight: 400; font-size: 18px">{formatarNumero(tema.total, lingua)}</span></h2>
+          <ul style="margin: 0; padding-left: 20px; line-height: 1.9">
+            {tema.subtemas.map((s) => <li><a href={`${p}/temas/${tema.slug}/#${s.slug}`}>{nomeSubtema(s.nome, lingua)}</a> <span style="color: var(--cinza)">({conta(s.slug)})</span></li>)}
+          </ul>
+        </section>
+      ))}
+    </div>
+  </div>
+</Base>

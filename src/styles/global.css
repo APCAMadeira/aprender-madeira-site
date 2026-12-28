@@ -330,3 +330,27 @@ mark.realce.atual { background: #ffb000; box-shadow: 0 0 0 2px var(--tinta); }
   body { font-size: 12pt; }
   a { color: inherit; }
 }
+
+/* Páginas de texto, coleções e índice A–Z */
+/* .seccao anulava a margem lateral de .contentor: o texto ficava colado à borda do ecrã */
+.contentor.seccao { padding-left: 24px; padding-right: 24px; }
+.titulo-pagina { margin: 0; font-size: clamp(36px, 5vw, 52px); font-weight: 700; max-width: 18em; }
+.pagina-texto .corpo > :first-child { margin-top: 0; }
+.pagina-texto .corpo h2 { font-size: 28px; scroll-margin-top: 16px; }
+.pagina-texto .corpo h3 { font-size: 21px; }
+.pagina-texto .corpo li { margin-bottom: 0.45em; }
+.pagina-texto .corpo blockquote { margin: 0 0 1.1em; padding: 16px 20px; border-left: 6px solid var(--lima); background: var(--fundo-azul); border-radius: 0 var(--raio) var(--raio) 0; overflow-wrap: anywhere; }
+.pagina-texto .corpo blockquote p:last-child { margin-bottom: 0; }
+.pagina-texto .corpo table { margin: 0 0 1.4em; font-size: 16px; line-height: 1.5; }
+.pagina-texto .corpo th { background: var(--fundo-azul); text-align: left; font-family: var(--letra-titulos); font-weight: 500; }
+.pagina-texto .corpo td { vertical-align: top; min-width: 130px; }
+.pagina-colecoes .introducao { margin: 12px 0 0; max-width: 40em; font-size: 20px; }
+.pagina-colecoes section { margin-top: 44px; }
+.pagina-colecoes h2 { margin: 0 0 12px; font-size: 28px; }
+.pagina-colecoes h2 .etiqueta { display: inline-block; vertical-align: middle; margin-left: 8px; }
+.pagina-colecoes section > p, .pagina-colecoes section > ul:not(.lista-colecao) { max-width: 42em; }
+.lista-colecao { margin: 0; padding-left: 20px; columns: 3 280px; column-gap: 40px; line-height: 1.5; }
+.lista-colecao li { break-inside: avoid; margin-bottom: 8px; }
+.letras-indice { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 0; }
+.letras-indice a { min-width: 44px; min-height: 44px; padding: 0 12px; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--raio); background: var(--fundo-azul); color: var(--tinta); font-family: var(--letra-titulos); font-weight: 500; text-decoration: none; }
+.letras-indice a:hover { outline: 2px solid var(--tinta); }

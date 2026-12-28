@@ -4,6 +4,7 @@ import Abertura from './Abertura.astro';
 import type { Entrada, Lingua } from '../lib/dados';
 import { LARGURAS, carregarAcervo, urlImagem } from '../lib/dados';
 import { carregarCitacoes, conteudo, excerto, temTraducao, urlEntrada } from '../lib/entradas';
+import { COLECOES } from '../lib/colecoes';
 import { escolhaDaSemana } from '../lib/semana';
 import { PREFIXO, formatarData, formatarNumero, nomeTema, textos } from '../lib/textos';
 import { tituloApresentacao } from '../lib/titulos';
@@ -36,6 +37,8 @@ const titulo = (e: Entrada) => {
 };
 const ligacao = (e: Entrada) => urlEntrada(e, temTraducao(e, lingua) ? lingua : 'pt');
 const inicial = (e: Entrada) => e.titulo.trim().charAt(0).toLocaleUpperCase('pt-PT');
+// Secções da página das coleções, pela ordem de textos.colecoes_
+const ANCORAS = ['estudos-insulares', 'banda-desenhada', 'madeira-cultural'];
 const alternativas = { pt: '/', en: '/en/', es: '/es/' };
 const hoje = formatarData(new Date().toISOString(), lingua);
 ---
@@ -129,8 +132,11 @@ const hoje = formatarData(new Date().toISOString(), lingua);
     <div class="contentor">
       <div class="seccao-titulo"><h2 id="colecoes">{t.colecoes}</h2></div>
       <div class="grelha" style="grid-template-columns: repeat(auto-fill, minmax(300px, 1fr))">
-        {t.colecoes_.map((c) => (
-          <a class="colecao" href={`${p}/colecoes/`}><span class="nome">{c.nome}</span><span class="texto">{c.texto}</span></a>
+        {t.colecoes_.map((c, i) => (
+          <a class="colecao" href={`${p}/colecoes/#${ANCORAS[i]}`}>
+            {COLECOES[lingua].brevemente.some((x) => x.id === ANCORAS[i]) && <span class="etiqueta">{COLECOES[lingua].brevementeRotulo}</span>}
+            <span class="nome">{c.nome}</span><span class="texto">{c.texto}</span>
+          </a>
         ))}
         {t.colecoesPrep.map((c) => (
           <div class="colecao prep"><span class="etiqueta">{t.colecoesFuturas}</span><span class="nome">{c.nome}</span><span class="texto">{c.texto}</span></div>

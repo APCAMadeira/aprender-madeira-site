@@ -1,0 +1,58 @@
+---
+// Páginas de texto (Sobre, Metodologia, Normas, Como citar, Termos e privacidade), nas três línguas.
+// O texto está em src/conteudos/<página>.<língua>.md. As marcas %ASSIM% são substituídas por valores do acervo.
+import Base from '../layouts/Base.astro';
+import type { Lingua } from '../lib/dados';
+import { carregarAcervo } from '../lib/dados';
+import { citacaoEntrada, conteudo, temTraducao, urlEntrada } from '../lib/entradas';
+import { nasTresLinguas } from '../lib/listas';
+import { formatarNumero, textos } from '../lib/textos';
+
+interface Props { pagina: 'sobre' | 'metodologia' | 'normas' | 'como-citar' | 'termos'; lingua: Lingua }
+interface Modulo {
+  frontmatter: { titulo: string; descricao: string };
+  compiledContent: () => string | Promise<string>;
+  getHeadings: () => { depth: number; slug: string; text: string }[];
+}
+const { pagina, lingua } = Astro.props;
+const t = textos(lingua);
+const modulos = import.meta.glob<Modulo>('../conteudos/*.md', { eager: true });
+const modulo = modulos[`../conteudos/${pagina}.${lingua}.md`];
+if (!modulo) throw new Error(`Falta o texto src/conteudos/${pagina}.${lingua}.md`);
+
+const acervo = await carregarAcervo();
+const n = (x: number) => formatarNumero(x, lingua);
+// Entrada usada como exemplo de citação; se não existir, serve a primeira que tenha autor e tradução.
+const exemplo = acervo.entradas.find((e) => e.slug === 'pedrada')
+  ?? acervo.entradas.find((e) => e.autores.length > 0 && temTraducao(e, lingua))
+  ?? acervo.entradas[0];
+const escapar = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const nomeAPA = (nome: string) => {
+  const w = nome.trim().split(/\s+/);
+  const apelido = w.pop() ?? '';
+  return w.length ? `${apelido}, ${w.filter((x) => /^\p{Lu}/u.test(x)).map((x) => `${x[0]}.`).join(' ')}` : apelido;
+};
+const ano = (exemplo.dataAtualizacao || exemplo.dataPublicacao || '').slice(0, 4);
+const valores: Record<string, string> = {
+  ENTRADAS: n(acervo.totais.entradas),
+  BIOGRAFIAS: n(acervo.totais.biografias),
+  AUTORES: n(acervo.totais.autores),
+  SUBTEMAS: n(acervo.temas.reduce((s, x) => s + x.subtemas.length, 0)),
+  CITACAO: escapar(citacaoEntrada(exemplo, lingua)),
+  APA: `${escapar(exemplo.autores.map((a) => nomeAPA(a.nome)).join(', '))} (${ano}). ${escapar(conteudo(exemplo, lingua).titulo)}. <em>Aprender Madeira</em>. APCA. https://aprenderamadeira.net${urlEntrada(exemplo, lingua)}`,
+};
+const html = (await modulo.compiledContent()).replace(/%([A-Z]+)%/g, (m, k) => valores[k] ?? m);
+const seccoes = modulo.getHeadings().filter((h) => h.depth === 2);
+---
+<Base lingua={lingua} titulo={modulo.frontmatter.titulo} descricao={modulo.frontmatter.descricao} alternativas={nasTresLinguas(`/${pagina}/`)}>
+  <div class="contentor entrada-topo" style="padding-bottom: 0">
+    <h1 class="titulo-pagina">{modulo.frontmatter.titulo}</h1>
+  </div>
+  <div class="contentor entrada-corpo pagina-texto">
+    <nav class="indice-entrada" aria-label={t.nestaPagina}>
+      <span class="rotulo">{t.nestaPagina}</span>
+      {seccoes.map((h) => <a href={`#${h.slug}`}>{h.text}</a>)}
+    </nav>
+    <article class="artigo"><div class="corpo" set:html={html} /></article>
+  </div>
+</Base>
