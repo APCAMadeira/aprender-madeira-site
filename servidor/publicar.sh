@@ -33,6 +33,13 @@ PASSOS="$PASSOS && node scripts/imagens.mjs && node scripts/audio.mjs && npx ast
 docker run --rm --network host --env-file "$ENV_FILE" \
   -v "$SITE":/app -v "$PERSISTENTE":/persistente -w /app node:22-alpine sh -c "$PASSOS"
 
+# Proteção: se o Directus devolver um acervo incompleto, não se apaga o que está publicado
+ENTRADAS=$(find "$SITE/dist/article" -mindepth 1 -maxdepth 1 -type d | wc -l)
+if [ "$ENTRADAS" -lt "${MINIMO_ENTRADAS:-1000}" ]; then
+  echo "$(date '+%F %T') só $ENTRADAS entradas geradas; $DESTINO fica como estava" | tee -a "$REGISTO"
+  exit 1
+fi
+
 # Os documentos da pesquisa nunca vão para o site público
 rm -f "$SITE/dist/pesquisa-documentos.json"
 

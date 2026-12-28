@@ -3,6 +3,10 @@
 
 Compara uma «assinatura» do conteúdo (última alteração e número de registos no Directus)
 e a última versão do código no GitHub com a da publicação anterior. Se nada mudou, não faz nada.
+
+Publica primeiro no site de teste e só depois no site público (aprenderamadeira.net). Se a
+publicação no teste falhar, o site público fica como está. Cada site tem a sua assinatura,
+por isso uma publicação que falhe é repetida na volta seguinte.
 """
 import json
 import os
@@ -13,7 +17,14 @@ import urllib.request
 URL = 'http://127.0.0.1:8055'
 TOKEN = open('/opt/aprendermadeira/env/operador.token').read().strip()
 SITE = '/opt/aprendermadeira/site'
-ESTADO = '/opt/aprendermadeira/site-dados/ultima-assinatura.txt'
+# (nome, ficheiro da assinatura, variáveis para o publicar.sh); o teste usa os valores por omissão
+SITES = [
+    ('teste', '/opt/aprendermadeira/site-dados/ultima-assinatura.txt', {}),
+    ('publico', '/opt/aprendermadeira/site-dados/ultima-assinatura-publico.txt', {
+        'ENV_FILE': '/opt/aprendermadeira/env/site-producao.env',
+        'DESTINO': '/home/giramo6/public_html/aprenderamadeira.net',
+    }),
+]
 COLECOES = ['entradas', 'entradas_translations', 'entradas_imagens', 'entradas_categorias',
             'entradas_autores', 'autores', 'categorias', 'fontes', 'citacoes', 'multimedia', 'directus_files']
 
@@ -41,13 +52,15 @@ def resumo(colecao):
 codigo = subprocess.run(['git', '-C', SITE, 'ls-remote', 'origin', 'main'],
                         capture_output=True, text=True).stdout.split('\t')[0]
 assinatura = codigo + '|' + '|'.join(resumo(c) for c in COLECOES)
-anterior = open(ESTADO).read() if os.path.exists(ESTADO) else ''
-if assinatura == anterior:
-    sys.exit(0)
 
-resultado = subprocess.run(['bash', f'{SITE}/servidor/publicar.sh'])
-if resultado.returncode == 0:
-    os.makedirs(os.path.dirname(ESTADO), exist_ok=True)
-    with open(ESTADO, 'w') as f:
+for nome, estado, variaveis in SITES:
+    anterior = open(estado).read() if os.path.exists(estado) else ''
+    if assinatura == anterior:
+        continue
+    resultado = subprocess.run(['bash', f'{SITE}/servidor/publicar.sh'], env={**os.environ, **variaveis})
+    if resultado.returncode != 0:
+        print(f'publicação falhou no site {nome}', file=sys.stderr)
+        sys.exit(resultado.returncode)
+    os.makedirs(os.path.dirname(estado), exist_ok=True)
+    with open(estado, 'w') as f:
         f.write(assinatura)
-sys.exit(resultado.returncode)
