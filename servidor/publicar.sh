@@ -2,7 +2,8 @@
 # Gera o site a partir do Directus e publica-o na pasta do site.
 # Uso (no servidor, como root):  bash servidor/publicar.sh [--semanal]
 #   --semanal  também atualiza as citações da Wikipédia (corre uma vez por semana)
-# Variáveis opcionais: DESTINO (pasta publicada), ENV_FILE (ficheiro com as chaves).
+# Variáveis opcionais: DESTINO (pasta publicada), ENV_FILE (ficheiro com as chaves),
+#   LIMITE (tempo máximo da construção, em segundos; o normal é cerca de 1 minuto).
 set -euo pipefail
 # Tudo dentro de { ... } para o bash ler o script inteiro antes de o correr
 # (o git pull abaixo pode alterar este ficheiro enquanto corre).
@@ -30,8 +31,23 @@ fi
 # sitemap.mjs escreve dist/sitemap.xml com o endereço de SITE_URL
 PASSOS="$PASSOS && node scripts/imagens.mjs && node scripts/audio.mjs && npx astro build && node scripts/sitemap.mjs && node scripts/pesquisa.mjs"
 
-docker run --rm --network host --env-file "$ENV_FILE" \
-  -v "$SITE":/app -v "$PERSISTENTE":/persistente -w /app node:22-alpine sh -c "$PASSOS"
+# Limite de tempo: a 28/12/2026 o Docker ficou parado cerca de 5 minutos a arrancar o contentor. Se passar
+# o limite, a publicação é cancelada, o site fica como estava e a volta seguinte (15 minutos) tenta outra vez.
+# O docker rm é preciso porque matar o «docker run» não para o contentor.
+if [ "${1:-}" = "--semanal" ]; then LIMITE=${LIMITE:-1800}; else LIMITE=${LIMITE:-600}; fi
+CONTENTOR="am-publicar-$$"
+CODIGO=0
+timeout -k 20 "$LIMITE" docker run --rm --name "$CONTENTOR" --network host --env-file "$ENV_FILE" \
+  -v "$SITE":/app -v "$PERSISTENTE":/persistente -w /app node:22-alpine sh -c "$PASSOS" || CODIGO=$?
+if [ "$CODIGO" -ne 0 ]; then
+  timeout -k 10 60 docker rm -f "$CONTENTOR" >/dev/null 2>&1 || true
+  if [ "$CODIGO" -eq 124 ] || [ "$CODIGO" -eq 137 ]; then
+    echo "$(date '+%F %T') construção cancelada ao fim de $LIMITE segundos; $DESTINO fica como estava" | tee -a "$REGISTO"
+  else
+    echo "$(date '+%F %T') construção falhou (código $CODIGO); $DESTINO fica como estava" | tee -a "$REGISTO"
+  fi
+  exit 1
+fi
 
 # Proteção: se o Directus devolver um acervo incompleto, não se apaga o que está publicado
 ENTRADAS=$(find "$SITE/dist/article" -mindepth 1 -maxdepth 1 -type d | wc -l)
