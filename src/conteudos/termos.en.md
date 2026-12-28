@@ -11,7 +11,7 @@ descricao: Conditions for using Aprender Madeira and information on the data the
 
 ## Who is responsible
 
-Aprender Madeira is a project of the Agência de Promoção da Cultura Atlântica (APCA), a non-profit association based in Funchal, Madeira, Portugal. APCA is responsible for the site and for the personal data processed on it. Contact: [info@apca-madeira.org](mailto:info@apca-madeira.org).
+Aprender Madeira is a project of the Agência de Promoção da Cultura Atlântica (APCA), a non-profit association (Portuguese tax number, NIPC: 509858643) with its registered office at Rua da Carreira, 119, 1.º, 9000-042 Funchal, Madeira, Portugal. APCA is responsible for the site and for the personal data processed on it. Contact: [info@apca-madeira.org](mailto:info@apca-madeira.org).
 
 ## Conditions of use
 

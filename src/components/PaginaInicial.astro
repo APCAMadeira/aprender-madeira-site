@@ -37,8 +37,7 @@ const titulo = (e: Entrada) => {
 };
 const ligacao = (e: Entrada) => urlEntrada(e, temTraducao(e, lingua) ? lingua : 'pt');
 const inicial = (e: Entrada) => e.titulo.trim().charAt(0).toLocaleUpperCase('pt-PT');
-// Secções da página das coleções, pela ordem de textos.colecoes_
-const ANCORAS = ['estudos-insulares', 'banda-desenhada', 'madeira-cultural'];
+const colecoes = COLECOES[lingua];
 const alternativas = { pt: '/', en: '/en/', es: '/es/' };
 const hoje = formatarData(new Date().toISOString(), lingua);
 ---
@@ -132,10 +131,11 @@ const hoje = formatarData(new Date().toISOString(), lingua);
     <div class="contentor">
       <div class="seccao-titulo"><h2 id="colecoes">{t.colecoes}</h2></div>
       <div class="grelha" style="grid-template-columns: repeat(auto-fill, minmax(300px, 1fr))">
-        {t.colecoes_.map((c, i) => (
-          <a class="colecao" href={`${p}/colecoes/#${ANCORAS[i]}`}>
-            {COLECOES[lingua].brevemente.some((x) => x.id === ANCORAS[i]) && <span class="etiqueta">{COLECOES[lingua].brevementeRotulo}</span>}
-            <span class="nome">{c.nome}</span><span class="texto">{c.texto}</span>
+        <a class="colecao" href={`${p}/colecoes/#madeira-cultural`}><span class="nome">Madeira Cultural</span><span class="texto">{t.madeiraCultural}</span></a>
+        {colecoes.brevemente.map((c) => (
+          <a class="colecao" href={`${p}/colecoes/#${c.id}`}>
+            <span class="etiqueta">{colecoes.brevementeRotulo}</span>
+            <span class="nome">{c.cartao?.nome ?? c.nome}</span><span class="texto">{(c.cartao?.texto ?? c.paragrafos[0]).replace(/\.$/, '')}</span>
           </a>
         ))}
         {t.colecoesPrep.map((c) => (

@@ -11,7 +11,7 @@ descricao: Condições de utilização do Aprender Madeira e informação sobre 
 
 ## Quem é responsável
 
-O Aprender Madeira é um projeto da Agência de Promoção da Cultura Atlântica (APCA), associação sem fins lucrativos com sede no Funchal, Madeira, Portugal. A APCA é responsável pelo site e pelos dados pessoais nele tratados. Contacto: [info@apca-madeira.org](mailto:info@apca-madeira.org).
+O Aprender Madeira é um projeto da Agência de Promoção da Cultura Atlântica (APCA), associação sem fins lucrativos, NIPC 509858643, com sede na Rua da Carreira, 119, 1.º, 9000-042 Funchal, Madeira, Portugal. A APCA é responsável pelo site e pelos dados pessoais nele tratados. Contacto: [info@apca-madeira.org](mailto:info@apca-madeira.org).
 
 ## Condições de utilização
 
