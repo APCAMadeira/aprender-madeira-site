@@ -44,12 +44,13 @@ fi
 rm -f "$SITE/dist/pesquisa-documentos.json"
 
 # Páginas do site (sem tocar na proteção do site de teste) e imagens à parte
-rsync -a --delete --exclude '.htaccess' --exclude '.htpasswd' --exclude '.well-known' --exclude '.user.ini' \
+# --chown: com ficheiros em nome de root, o Apache responde 404 até ao chown final (visto a 28/12/2026)
+rsync -a --chown=giramo6:giramo6 --delete --exclude '.htaccess' --exclude '.htpasswd' --exclude '.well-known' --exclude '.user.ini' \
   --exclude 'robots.txt' --exclude 'php.ini' --exclude 'cgi-bin/' --exclude 'imagens/' --exclude 'audio/' \
   "$SITE/dist/" "$DESTINO/"
-rsync -a "$PERSISTENTE/imagens/" "$DESTINO/imagens/"
+rsync -a --chown=giramo6:giramo6 "$PERSISTENTE/imagens/" "$DESTINO/imagens/"
 # Áudios: --delete para retirar do site os que perderam os direitos ou deixaram de estar no Directus
-rsync -a --delete "$PERSISTENTE/audio/" "$DESTINO/audio/"
+rsync -a --chown=giramo6:giramo6 --delete "$PERSISTENTE/audio/" "$DESTINO/audio/"
 chown -R giramo6:giramo6 "$DESTINO"
 
 echo "$(date '+%F %T') site publicado em $DESTINO ($(git rev-parse --short HEAD))" | tee -a "$REGISTO"
